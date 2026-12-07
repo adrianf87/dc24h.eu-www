@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
-import { Link, NavLink } from 'react-router-dom'
-import { Menu, Search, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Link, NavLink, useLocation } from 'react-router-dom'
+import { ChevronDown, Cpu, Layers, Menu, Search, X } from 'lucide-react'
 import { useLanguage } from '../i18n/LanguageContext'
 import { CommandPalette } from './CommandPalette'
 import { LanguageDropdown } from './LanguageDropdown'
@@ -8,8 +8,14 @@ import { ThemeToggle } from './ThemeToggle'
 
 export function Navbar() {
   const { language, t } = useLanguage()
+  const { pathname } = useLocation()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [projectMenuOpen, setProjectMenuOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const projectMenuRef = useRef<HTMLDivElement>(null)
+
+  const isPl = language === 'pl-PL'
+  const isProjectRoute = pathname === '/project' || pathname.startsWith('/project/')
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -17,30 +23,61 @@ export function Navbar() {
         event.preventDefault()
         setPaletteOpen((prev) => !prev)
       }
+      if (event.key === 'Escape') {
+        setProjectMenuOpen(false)
+      }
     }
+
+    const onOutsideClick = (event: MouseEvent) => {
+      if (
+        projectMenuRef.current &&
+        !projectMenuRef.current.contains(event.target as Node)
+      ) {
+        setProjectMenuOpen(false)
+      }
+    }
+
     document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
+    document.addEventListener('mousedown', onOutsideClick)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      document.removeEventListener('mousedown', onOutsideClick)
+    }
   }, [])
 
-  const navItems = [
-    { to: '/', label: t.nav.home, end: true },
-    { to: '/project', label: t.nav.project, end: false },
-    { to: '/forum', label: t.nav.forum, end: false },
-    { to: '/download', label: t.nav.download, end: false },
-    { to: '/contact', label: t.nav.contact, end: false },
-  ]
-
-  function closeMobileMenu() {
+  function closeAllMenus() {
     setMobileMenuOpen(false)
+    setProjectMenuOpen(false)
   }
 
-  const quickSearchLabel = language === 'pl-PL' ? 'Szukaj...' : 'Quick search...'
+  const quickSearchLabel = isPl ? 'Szukaj...' : 'Quick search...'
+
+  const projectSubItems = [
+    {
+      to: '/project',
+      title: isPl ? 'Przegląd DC24H.EU' : 'DC24H.EU Platform',
+      subtitle: isPl
+        ? 'Architektura portalu, protokoły i plan rozwoju'
+        : 'Portal architecture, protocols & roadmap',
+      badge: 'WEB',
+      icon: Layers,
+    },
+    {
+      to: '/project/dc24h.eu-high-starter',
+      title: 'dc24h.eu-high-starter',
+      subtitle: isPl
+        ? 'Serwer huba Direct Connect w C++20 (ADC / ADCS TLS)'
+        : 'C++20 Direct Connect Hub Server (ADC / ADCS TLS)',
+      badge: 'C++20',
+      icon: Cpu,
+    },
+  ]
 
   return (
     <>
       <header className="site-header">
         <div className="container header-inner">
-          <Link to="/" className="brand-link" onClick={closeMobileMenu}>
+          <Link to="/" className="brand-link" onClick={closeAllMenus}>
             <span className="brand-mark" aria-hidden="true">
               <svg viewBox="0 0 64 64" width="38" height="38" fill="none">
                 <rect width="64" height="64" rx="15" fill="#0B1220" />
@@ -70,16 +107,83 @@ export function Navbar() {
           </Link>
 
           <nav className="desktop-nav" aria-label="Main navigation">
-            {navItems.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) => `nav-link ${isActive ? 'is-active' : ''}`}
+            <NavLink
+              to="/"
+              end
+              onClick={closeAllMenus}
+              className={({ isActive }) => `nav-link ${isActive ? 'is-active' : ''}`}
+            >
+              {t.nav.home}
+            </NavLink>
+
+            <div className="nav-dropdown" ref={projectMenuRef}>
+              <button
+                type="button"
+                className={`nav-link nav-dropdown-trigger ${
+                  isProjectRoute || projectMenuOpen ? 'is-active' : ''
+                }`}
+                onClick={() => setProjectMenuOpen((prev) => !prev)}
+                aria-haspopup="menu"
+                aria-expanded={projectMenuOpen}
               >
-                {item.label}
-              </NavLink>
-            ))}
+                <span>{t.nav.project}</span>
+                <ChevronDown
+                  size={15}
+                  className={`lang-chevron ${projectMenuOpen ? 'is-rotated' : ''}`}
+                />
+              </button>
+
+              {projectMenuOpen && (
+                <div className="nav-dropdown-menu" role="menu">
+                  {projectSubItems.map((sub) => {
+                    const Icon = sub.icon
+                    const isSubActive = pathname === sub.to
+                    return (
+                      <Link
+                        key={sub.to}
+                        to={sub.to}
+                        role="menuitem"
+                        onClick={closeAllMenus}
+                        className={`nav-dropdown-item ${isSubActive ? 'is-active' : ''}`}
+                      >
+                        <span className="nav-dropdown-icon">
+                          <Icon size={17} />
+                        </span>
+                        <span className="nav-dropdown-body">
+                          <span className="nav-dropdown-title-row">
+                            <span className="nav-dropdown-title">{sub.title}</span>
+                            <span className="nav-dropdown-badge">{sub.badge}</span>
+                          </span>
+                          <span className="nav-dropdown-sub">{sub.subtitle}</span>
+                        </span>
+                      </Link>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+
+            <NavLink
+              to="/forum"
+              onClick={closeAllMenus}
+              className={({ isActive }) => `nav-link ${isActive ? 'is-active' : ''}`}
+            >
+              {t.nav.forum}
+            </NavLink>
+            <NavLink
+              to="/download"
+              onClick={closeAllMenus}
+              className={({ isActive }) => `nav-link ${isActive ? 'is-active' : ''}`}
+            >
+              {t.nav.download}
+            </NavLink>
+            <NavLink
+              to="/contact"
+              onClick={closeAllMenus}
+              className={({ isActive }) => `nav-link ${isActive ? 'is-active' : ''}`}
+            >
+              {t.nav.contact}
+            </NavLink>
           </nav>
 
           <div className="header-actions">
@@ -111,17 +215,54 @@ export function Navbar() {
         {mobileMenuOpen && (
           <nav className="mobile-nav" aria-label="Mobile navigation">
             <div className="container mobile-nav-inner">
-              {navItems.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
-                  onClick={closeMobileMenu}
-                  className={({ isActive }) => `mobile-nav-link ${isActive ? 'is-active' : ''}`}
-                >
-                  {item.label}
-                </NavLink>
-              ))}
+              <NavLink
+                to="/"
+                end
+                onClick={closeAllMenus}
+                className={({ isActive }) => `mobile-nav-link ${isActive ? 'is-active' : ''}`}
+              >
+                {t.nav.home}
+              </NavLink>
+
+              <div className="mobile-sub-group">
+                <div className="mobile-sub-heading">{t.nav.project}</div>
+                {projectSubItems.map((sub) => (
+                  <NavLink
+                    key={sub.to}
+                    to={sub.to}
+                    end
+                    onClick={closeAllMenus}
+                    className={({ isActive }) =>
+                      `mobile-nav-link mobile-sub-link ${isActive ? 'is-active' : ''}`
+                    }
+                  >
+                    <span>{sub.title}</span>
+                    <span className="nav-dropdown-badge">{sub.badge}</span>
+                  </NavLink>
+                ))}
+              </div>
+
+              <NavLink
+                to="/forum"
+                onClick={closeAllMenus}
+                className={({ isActive }) => `mobile-nav-link ${isActive ? 'is-active' : ''}`}
+              >
+                {t.nav.forum}
+              </NavLink>
+              <NavLink
+                to="/download"
+                onClick={closeAllMenus}
+                className={({ isActive }) => `mobile-nav-link ${isActive ? 'is-active' : ''}`}
+              >
+                {t.nav.download}
+              </NavLink>
+              <NavLink
+                to="/contact"
+                onClick={closeAllMenus}
+                className={({ isActive }) => `mobile-nav-link ${isActive ? 'is-active' : ''}`}
+              >
+                {t.nav.contact}
+              </NavLink>
             </div>
           </nav>
         )}

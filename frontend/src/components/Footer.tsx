@@ -45,6 +45,9 @@ export function Footer() {
               <Link to="/project">{t.nav.project}</Link>
             </li>
             <li>
+              <Link to="/project/dc24h.eu-high-starter">dc24h.eu-high-starter</Link>
+            </li>
+            <li>
               <Link to="/forum">{t.nav.forum}</Link>
             </li>
             <li>

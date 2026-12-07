@@ -21,7 +21,10 @@ npm ci --no-audit --no-fund
 npm run lint
 npm run build
 
-echo "==> [3/6] Enforcing directories and secure permissions..."
+echo "==> [3/6] Syncing project repositories & enforcing secure permissions..."
+if [[ -x "${BACKEND_DIR}/scripts/sync-projects.sh" ]]; then
+  "${BACKEND_DIR}/scripts/sync-projects.sh"
+fi
 mkdir -p "${BACKEND_DIR}/logs" "${PM2_HOME_DIR}"
 chown -R "${SERVICE_USER}:${SERVICE_USER}" "${BACKEND_DIR}/logs" "/var/lib/dc24h-www"
 chmod 750 "${BACKEND_DIR}/logs" "/var/lib/dc24h-www"

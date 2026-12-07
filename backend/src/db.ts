@@ -115,7 +115,7 @@ const SEED_THREADS: Array<{
   },
 ]
 
-const SEED_DOWNLOAD_IDS = ['airdcpp', 'dcpp', 'eiskaltdcpp', 'apexdc']
+const SEED_DOWNLOAD_IDS = ['airdcpp', 'dcpp', 'eiskaltdcpp', 'apexdc', 'dc24h.eu-high-starter']
 
 export async function initDatabase(): Promise<void> {
   const pool = getPool()

@@ -1,4 +1,5 @@
-import { Activity, Cpu, Database, Layers, Network, Shield } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Activity, ArrowRight, Cpu, Database, Layers, Network, Shield } from 'lucide-react'
 import { useLiveTelemetry } from '../hooks/useLiveTelemetry'
 import { useLanguage } from '../i18n/LanguageContext'
 
@@ -46,6 +47,31 @@ export function ProjectPage() {
               <span className="tech-pill">MariaDB 10.11</span>
               <span className="tech-pill">Server-Sent Events</span>
               <span className="tech-pill">Apache2 TLS Proxy</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="content-section">
+        <div className="container">
+          <div className="cta-banner" style={{ marginTop: 0 }}>
+            <div>
+              <span className="section-eyebrow" style={{ marginBottom: 6 }}>
+                <Cpu size={14} />
+                {isPl ? 'Wyróżnione Repozytorium Open Source' : 'Featured Open-Source Repository'}
+              </span>
+              <h3>dc24h.eu-high-starter — C++20 ADC / ADCS Hub Server</h3>
+              <p>
+                {isPl
+                  ? 'Przeglądaj wszystkie pliki źródłowe C++20, migracje MariaDB v11, dokumentację PL/US oraz pobierz archiwum .tar.gz bezpośrednio z serwera.'
+                  : 'Browse all C++20 source files, MariaDB v11 migrations, bilingual docs, and download the .tar.gz archive directly from our backend.'}
+              </p>
+            </div>
+            <div className="cta-banner-actions">
+              <Link to="/project/dc24h.eu-high-starter" className="btn btn-primary">
+                <span>{isPl ? 'Otwórz projekt' : 'Explore Repository'}</span>
+                <ArrowRight size={16} />
+              </Link>
             </div>
           </div>
         </div>

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
   Copy,
+  Cpu,
   Download,
   Globe,
   Home,
@@ -91,6 +92,14 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
         hint: '/project',
         icon: Layers,
         action: go('/project'),
+      },
+      {
+        id: 'nav-high-starter',
+        group: 'nav',
+        label: 'dc24h.eu-high-starter (C++20 ADC/ADCS Hub)',
+        hint: '/project/dc24h.eu-high-starter',
+        icon: Cpu,
+        action: go('/project/dc24h.eu-high-starter'),
       },
       {
         id: 'nav-forum',

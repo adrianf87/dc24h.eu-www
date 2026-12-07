@@ -213,6 +213,103 @@ export async function fetchDownloadStats(): Promise<Record<string, number>> {
   return data.stats
 }
 
+export interface ProjectLanguageStat {
+  name: string
+  bytes: number
+  percent: number
+  color: string
+}
+
+export interface ProjectTreeEntry {
+  name: string
+  path: string
+  type: 'dir' | 'file'
+  size: number
+  extension: string
+}
+
+export interface ProjectDetailDto {
+  slug: string
+  name: string
+  repoUrl: string
+  branch: string
+  license: string
+  version: string
+  taglineEn: string
+  taglinePl: string
+  descriptionEn: string
+  descriptionPl: string
+  available: boolean
+  downloads: number
+  stats: {
+    files: number
+    directories: number
+    totalBytes: number
+  }
+  commit: {
+    sha: string
+    shortSha: string
+    date: string
+    subject: string
+  } | null
+  languages: ProjectLanguageStat[]
+  topEntries: ProjectTreeEntry[]
+}
+
+export interface ProjectFileDto {
+  path: string
+  name: string
+  size: number
+  lines: number
+  language: string
+  isBinary: boolean
+  truncated: boolean
+  content: string
+}
+
+export async function fetchProjectDetail(slug: string): Promise<ProjectDetailDto> {
+  const response = await fetch(`${API_BASE}/projects/${encodeURIComponent(slug)}`, {
+    headers: { Accept: 'application/json' },
+  })
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`)
+  }
+  const data = (await response.json()) as { project: ProjectDetailDto }
+  return data.project
+}
+
+export async function fetchProjectTree(
+  slug: string,
+  dirPath = ''
+): Promise<{ path: string; entries: ProjectTreeEntry[] }> {
+  const qs = dirPath ? `?path=${encodeURIComponent(dirPath)}` : ''
+  const response = await fetch(`${API_BASE}/projects/${encodeURIComponent(slug)}/tree${qs}`, {
+    headers: { Accept: 'application/json' },
+  })
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`)
+  }
+  return (await response.json()) as { path: string; entries: ProjectTreeEntry[] }
+}
+
+export async function fetchProjectFile(slug: string, filePath: string): Promise<ProjectFileDto> {
+  const response = await fetch(
+    `${API_BASE}/projects/${encodeURIComponent(slug)}/file?path=${encodeURIComponent(filePath)}`,
+    {
+      headers: { Accept: 'application/json' },
+    }
+  )
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`)
+  }
+  const data = (await response.json()) as { file: ProjectFileDto }
+  return data.file
+}
+
+export function getProjectArchiveUrl(slug: string): string {
+  return `${API_BASE}/projects/${encodeURIComponent(slug)}/download`
+}
+
 export async function trackClientDownload(
   clientId: string
 ): Promise<{ clientId: string; clicks: number }> {

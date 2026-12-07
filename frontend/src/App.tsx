@@ -13,6 +13,9 @@ const HomePage = lazy(() =>
 const ProjectPage = lazy(() =>
   import('./pages/ProjectPage').then((m) => ({ default: m.ProjectPage }))
 )
+const HighStarterPage = lazy(() =>
+  import('./pages/HighStarterPage').then((m) => ({ default: m.HighStarterPage }))
+)
 const ForumPage = lazy(() =>
   import('./pages/ForumPage').then((m) => ({ default: m.ForumPage }))
 )
@@ -56,6 +59,10 @@ export function App() {
                     <Route path="/" element={<Layout />}>
                       <Route index element={<HomePage />} />
                       <Route path="project" element={<ProjectPage />} />
+                      <Route
+                        path="project/dc24h.eu-high-starter"
+                        element={<HighStarterPage />}
+                      />
                       <Route path="forum" element={<ForumPage />} />
                       <Route path="forum/:id" element={<ForumThreadPage />} />
                       <Route path="download" element={<DownloadPage />} />

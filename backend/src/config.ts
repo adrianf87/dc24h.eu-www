@@ -30,6 +30,10 @@ export const config = {
     backendRoot,
     process.env.FRONTEND_DIST_DIR || '../frontend/dist'
   ),
+  projectsDir: path.resolve(
+    backendRoot,
+    process.env.PROJECTS_DIR || 'repositories'
+  ),
   corsOrigins: parseOrigins(process.env.CORS_ORIGINS),
   db: {
     host: process.env.DB_HOST || '127.0.0.1',

@@ -3,6 +3,10 @@
 .env.*
 !.env.example
 
+# Cloned external project repositories (synced via backend/scripts/sync-projects.sh)
+backend/repositories/*
+!backend/repositories/README.md
+
 # Dependencies and build outputs
 node_modules/
 dist/

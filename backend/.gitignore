@@ -1,5 +1,7 @@
 node_modules/
 dist/
 logs/
+repositories/*
+!repositories/README.md
 .env
 *.log

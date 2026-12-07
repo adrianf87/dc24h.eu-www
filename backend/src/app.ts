@@ -11,6 +11,7 @@ import { contactRouter } from './routes/contact.js'
 import { downloadsRouter } from './routes/downloads.js'
 import { forumRouter } from './routes/forum.js'
 import { healthRouter } from './routes/health.js'
+import { projectsRouter } from './routes/projects.js'
 
 const SENSITIVE_PATH_PATTERN =
   /(?:^|\/)(?:\.(?!well-known(?:\/|$))|package(?:-lock)?\.json$|tsconfig(?:\.[^/]+)?\.json$|ecosystem\.config\.|deploy\.sh$|eslint\.config\.|vite\.config\.|(?:src|backend|node_modules)(?:\/|$))/i
@@ -51,11 +52,11 @@ export function createApp() {
     })
   )
 
-  // Skip gzip buffering for Server-Sent Events (/api/events)
+  // Skip gzip buffering for Server-Sent Events (/api/events) and pre-compressed archives
   app.use(
     compression({
       filter(req, res) {
-        if (req.path === '/api/events') {
+        if (req.path === '/api/events' || req.path.endsWith('/download')) {
           return false
         }
         return compression.filter(req, res)
@@ -111,6 +112,7 @@ export function createApp() {
   app.use('/api', healthRouter)
   app.use('/api/forum', forumRouter)
   app.use('/api/downloads', downloadsRouter)
+  app.use('/api/projects', projectsRouter)
   app.use('/api/contact', contactRouter)
 
   app.use('/api', (_req, res) => {
