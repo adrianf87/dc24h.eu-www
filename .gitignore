@@ -1,0 +1,22 @@
+# Environment files (never commit secrets)
+.env
+.env.*
+!.env.example
+
+# Dependencies and build outputs
+node_modules/
+dist/
+build/
+
+# Logs and runtime data
+logs/
+*.log
+npm-debug.log*
+*.sqlite
+*.sqlite-*
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
