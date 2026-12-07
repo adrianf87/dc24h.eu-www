@@ -3,10 +3,12 @@ import cors from 'cors'
 import express from 'express'
 import rateLimit from 'express-rate-limit'
 import helmet from 'helmet'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { config } from './config.js'
 import { contactRouter } from './routes/contact.js'
+import { downloadsRouter } from './routes/downloads.js'
 import { forumRouter } from './routes/forum.js'
 import { healthRouter } from './routes/health.js'
 
@@ -21,6 +23,13 @@ export function createApp() {
 
   app.set('trust proxy', 1)
   app.disable('x-powered-by')
+
+  // Request correlation ID for observability
+  app.use((req, res, next) => {
+    const reqId = req.get('x-request-id') || crypto.randomUUID()
+    res.setHeader('X-Request-Id', reqId)
+    next()
+  })
 
   app.use(
     helmet({
@@ -42,7 +51,17 @@ export function createApp() {
     })
   )
 
-  app.use(compression())
+  // Skip gzip buffering for Server-Sent Events (/api/events)
+  app.use(
+    compression({
+      filter(req, res) {
+        if (req.path === '/api/events') {
+          return false
+        }
+        return compression.filter(req, res)
+      },
+    })
+  )
 
   // Block public access to dotfiles (except /.well-known), source dirs, and config files
   app.use((req, res, next) => {
@@ -81,7 +100,8 @@ export function createApp() {
 
   const apiLimiter = rateLimit({
     windowMs: 60 * 1000,
-    limit: 120,
+    limit: 180,
+    skip: (req) => req.path === '/events',
     standardHeaders: true,
     legacyHeaders: false,
     message: { error: 'Too many requests. Please slow down.' },
@@ -90,6 +110,7 @@ export function createApp() {
   app.use('/api', apiLimiter)
   app.use('/api', healthRouter)
   app.use('/api/forum', forumRouter)
+  app.use('/api/downloads', downloadsRouter)
   app.use('/api/contact', contactRouter)
 
   app.use('/api', (_req, res) => {
@@ -115,7 +136,7 @@ export function createApp() {
     })
   )
 
-  // SPA fallback for React Router routes (e.g., /project, /forum, /download, /contact)
+  // SPA fallback for React Router routes (e.g., /project, /forum, /forum/1, /download, /contact)
   app.use((req, res, next) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.status(404).json({ error: 'Not found' })

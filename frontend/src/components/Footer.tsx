@@ -1,9 +1,12 @@
 import { Link } from 'react-router-dom'
+import { useLiveTelemetry } from '../hooks/useLiveTelemetry'
 import { useLanguage } from '../i18n/LanguageContext'
 
 export function Footer() {
-  const { t } = useLanguage()
+  const { language, t } = useLanguage()
+  const { telemetry, sseConnected } = useLiveTelemetry()
   const year = new Date().getFullYear()
+  const isPl = language === 'pl-PL'
 
   return (
     <footer className="site-footer">
@@ -15,6 +18,21 @@ export function Footer() {
             <span className="footer-sub">{t.meta.tagline}</span>
           </div>
           <p className="footer-description">{t.footer.description}</p>
+          <div className="footer-live-pill">
+            <span
+              className={`live-dot ${telemetry?.online ? 'is-online' : 'is-checking'}`}
+              aria-hidden="true"
+            />
+            <span>
+              {telemetry?.online
+                ? isPl
+                  ? `Backend & MariaDB Online • ${telemetry.database.latencyMs} ms${sseConnected ? ' • SSE' : ''}`
+                  : `Backend & MariaDB Online • ${telemetry.database.latencyMs} ms${sseConnected ? ' • SSE' : ''}`
+                : isPl
+                  ? 'Sprawdzanie statusu API...'
+                  : 'Checking API telemetry...'}
+            </span>
+          </div>
         </div>
 
         <div className="footer-col">
@@ -51,7 +69,7 @@ export function Footer() {
             </li>
             <li>
               <span className="endpoint-badge is-muted">API</span>
-              <code>/api</code>
+              <code>https://dc24h.eu/api/health</code>
             </li>
           </ul>
         </div>
@@ -62,7 +80,9 @@ export function Footer() {
           <span>
             © {year} {t.meta.siteName} {t.meta.tagline}. {t.footer.rights}
           </span>
-          <span className="footer-stack">{t.footer.builtFor}</span>
+          <span className="footer-stack">
+            React 19 • TypeScript • Vite • Express 5 • MariaDB
+          </span>
         </div>
       </div>
     </footer>

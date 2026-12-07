@@ -1,9 +1,12 @@
-import { Cpu, Layers, Network, Shield } from 'lucide-react'
+import { Activity, Cpu, Database, Layers, Network, Shield } from 'lucide-react'
+import { useLiveTelemetry } from '../hooks/useLiveTelemetry'
 import { useLanguage } from '../i18n/LanguageContext'
 
 export function ProjectPage() {
-  const { t } = useLanguage()
+  const { language, t } = useLanguage()
+  const { telemetry } = useLiveTelemetry()
   const archIcons = [Network, Layers, Cpu]
+  const isPl = language === 'pl-PL'
 
   return (
     <div className="page-stack">
@@ -18,11 +21,31 @@ export function ProjectPage() {
       <section className="content-section">
         <div className="container">
           <div className="surface-card prose-card">
-            <h2>{t.project.overviewTitle}</h2>
+            <div className="project-overview-header">
+              <h2>{t.project.overviewTitle}</h2>
+              {telemetry && (
+                <span className="inline-badge">
+                  <Activity size={13} />
+                  {isPl
+                    ? `API ${telemetry.nodeVersion} • MariaDB ${telemetry.database.latencyMs} ms`
+                    : `API ${telemetry.nodeVersion} • MariaDB ${telemetry.database.latencyMs} ms`}
+                </span>
+              )}
+            </div>
             <div className="prose-paragraphs">
               {t.project.overviewParagraphs.map((paragraph) => (
                 <p key={paragraph}>{paragraph}</p>
               ))}
+            </div>
+            <div className="tech-pill-strip">
+              <span className="tech-pill">React 19</span>
+              <span className="tech-pill">TypeScript</span>
+              <span className="tech-pill">Vite 8</span>
+              <span className="tech-pill">TanStack Query</span>
+              <span className="tech-pill">Express 5</span>
+              <span className="tech-pill">MariaDB 10.11</span>
+              <span className="tech-pill">Server-Sent Events</span>
+              <span className="tech-pill">Apache2 TLS Proxy</span>
             </div>
           </div>
         </div>
@@ -108,14 +131,24 @@ export function ProjectPage() {
                   <span className="tag tag-accent">{item.phase}</span>
                   <span
                     className={`status-chip ${
-                      idx === 0 ? 'is-done' : idx === 1 ? 'is-active' : 'is-planned'
+                      idx <= 1 ? 'is-done' : 'is-active'
                     }`}
                   >
-                    {item.status}
+                    {idx === 1
+                      ? isPl
+                        ? 'Wdrożony'
+                        : 'Live'
+                      : item.status}
                   </span>
                 </div>
                 <h3>{item.title}</h3>
                 <p>{item.description}</p>
+                {idx === 1 && telemetry && (
+                  <div className="roadmap-live-meta">
+                    <Database size={13} />
+                    <span>{telemetry.database.version.split('-')[0]} • SSE Active</span>
+                  </div>
+                )}
               </article>
             ))}
           </div>

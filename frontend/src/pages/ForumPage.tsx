@@ -1,24 +1,24 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Eye, MessageSquare, Pin, Plus, Search, X } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import {
+  ArrowRight,
+  Eye,
+  MessageSquare,
+  Pin,
+  Plus,
+  Search,
+  ThumbsUp,
+  X,
+} from 'lucide-react'
+import { useToast } from '../components/ToastContext'
 import { useLanguage } from '../i18n/LanguageContext'
-import { createForumThread, fetchForumThreads } from '../services/api'
+import { createForumThread, fetchForumThreads, likeForumThread } from '../services/api'
+import type { ForumSort } from '../services/api'
 
 type ForumCategory = 'all' | 'announcements' | 'support' | 'clients' | 'general'
 type ThreadCategory = Exclude<ForumCategory, 'all'>
-
-interface DisplayThread {
-  id: string
-  category: ThreadCategory
-  pinned?: boolean
-  title: string
-  excerpt: string
-  author: string
-  role: string
-  replies: number
-  views: number
-  lastActivity: string
-}
 
 function formatIsoDate(iso: string, locale: string): string {
   const date = new Date(iso)
@@ -31,65 +31,73 @@ function formatIsoDate(iso: string, locale: string): string {
 
 export function ForumPage() {
   const { language, t } = useLanguage()
+  const { notify } = useToast()
+  const queryClient = useQueryClient()
+  const isPl = language === 'pl-PL'
+
   const [selectedCategory, setSelectedCategory] = useState<ForumCategory>('all')
+  const [sortBy, setSortBy] = useState<ForumSort>('latest')
   const [searchQuery, setSearchQuery] = useState('')
-  const [liveThreads, setLiveThreads] = useState<DisplayThread[] | null>(null)
-  const [customThreads, setCustomThreads] = useState<DisplayThread[]>([])
   const [modalOpen, setModalOpen] = useState(false)
   const [draftAuthor, setDraftAuthor] = useState('')
   const [draftTitle, setDraftTitle] = useState('')
   const [draftCategory, setDraftCategory] = useState<ThreadCategory>('general')
   const [draftBody, setDraftBody] = useState('')
-  const [submitting, setSubmitting] = useState(false)
-  const [notice, setNotice] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
+  const [likedIds, setLikedIds] = useState<number[]>([])
 
-  useEffect(() => {
-    let active = true
-    void fetchForumThreads().then((result) => {
-      if (!active) return
-      if (result.ok && result.data) {
-        setLiveThreads(
-          result.data.threads.map((item) => ({
-            id: String(item.id),
-            category: item.category,
-            pinned: item.pinned,
-            title: item.title,
-            excerpt: item.excerpt,
-            author: item.author,
-            role: item.role,
-            replies: item.replies,
-            views: item.views,
-            lastActivity: formatIsoDate(item.updatedAt, language),
-          }))
-        )
-      }
-    })
-    return () => {
-      active = false
-    }
-  }, [language])
+  const threadsQuery = useQuery({
+    queryKey: ['forum-threads', selectedCategory, sortBy],
+    queryFn: () =>
+      fetchForumThreads({
+        category: selectedCategory,
+        sort: sortBy,
+      }),
+    staleTime: 15_000,
+  })
 
-  const allThreads = useMemo<DisplayThread[]>(() => {
-    if (liveThreads !== null) {
-      return liveThreads
-    }
-    return [...customThreads, ...t.forum.threads]
-  }, [customThreads, liveThreads, t.forum.threads])
+  const createMutation = useMutation({
+    mutationFn: createForumThread,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['forum-threads'] })
+      void queryClient.invalidateQueries({ queryKey: ['platform-status'] })
+      setDraftAuthor('')
+      setDraftTitle('')
+      setDraftBody('')
+      setDraftCategory('general')
+      setFormError(null)
+      setModalOpen(false)
+      notify(
+        isPl
+          ? 'Nowy temat został opublikowany w bazie MariaDB.'
+          : 'Your new topic has been published to MariaDB.',
+        'success'
+      )
+    },
+    onError: (err: Error) => {
+      setFormError(err.message)
+    },
+  })
+
+  const likeMutation = useMutation({
+    mutationFn: likeForumThread,
+    onSuccess: (data) => {
+      setLikedIds((prev) => (prev.includes(data.id) ? prev : [...prev, data.id]))
+      void queryClient.invalidateQueries({ queryKey: ['forum-threads'] })
+    },
+  })
 
   const filteredThreads = useMemo(() => {
+    const list = threadsQuery.data ?? []
     const q = searchQuery.trim().toLowerCase()
-    return allThreads.filter((thread) => {
-      const matchesCategory =
-        selectedCategory === 'all' || thread.category === selectedCategory
-      const matchesQuery =
-        !q ||
+    if (!q) return list
+    return list.filter(
+      (thread) =>
         thread.title.toLowerCase().includes(q) ||
         thread.excerpt.toLowerCase().includes(q) ||
         thread.author.toLowerCase().includes(q)
-      return matchesCategory && matchesQuery
-    })
-  }, [allThreads, searchQuery, selectedCategory])
+    )
+  }, [searchQuery, threadsQuery.data])
 
   const categoryTabs: Array<{ id: ForumCategory; label: string }> = [
     { id: 'all', label: t.forum.categories.all },
@@ -99,73 +107,23 @@ export function ForumPage() {
     { id: 'general', label: t.forum.categories.general },
   ]
 
-  async function handleCreateTopic(event: FormEvent) {
+  const sortOptions: Array<{ id: ForumSort; label: string }> = [
+    { id: 'latest', label: isPl ? 'Najnowsze' : 'Latest' },
+    { id: 'popular', label: isPl ? 'Popularne' : 'Popular' },
+    { id: 'replies', label: isPl ? 'Najwięcej odpowiedzi' : 'Most Replies' },
+    { id: 'views', label: isPl ? 'Najwięcej odsłon' : 'Most Viewed' },
+  ]
+
+  function handleCreateTopic(event: FormEvent) {
     event.preventDefault()
     if (!draftTitle.trim() || !draftBody.trim()) return
-
-    setSubmitting(true)
     setFormError(null)
-
-    const result = await createForumThread({
+    createMutation.mutate({
       title: draftTitle.trim(),
       category: draftCategory,
       body: draftBody.trim(),
       author: draftAuthor.trim() || undefined,
     })
-
-    setSubmitting(false)
-
-    if (result.ok && result.data) {
-      const created = result.data.thread
-      const mapped: DisplayThread = {
-        id: String(created.id),
-        category: created.category,
-        pinned: created.pinned,
-        title: created.title,
-        excerpt: created.excerpt,
-        author: created.author,
-        role: created.role,
-        replies: created.replies,
-        views: created.views,
-        lastActivity: formatIsoDate(created.updatedAt, language),
-      }
-      setLiveThreads((prev) => (prev ? [mapped, ...prev] : [mapped]))
-      setDraftAuthor('')
-      setDraftTitle('')
-      setDraftBody('')
-      setDraftCategory('general')
-      setModalOpen(false)
-      setNotice(
-        language === 'pl-PL'
-          ? 'Nowy temat został opublikowany i zapisany w bazie danych.'
-          : 'Your new topic has been published and saved to the database.'
-      )
-      return
-    }
-
-    if (result.offline) {
-      const fallbackThread: DisplayThread = {
-        id: `local-${Date.now()}`,
-        category: draftCategory,
-        title: draftTitle.trim(),
-        excerpt: draftBody.trim(),
-        author: draftAuthor.trim() || 'Guest',
-        role: 'Preview',
-        replies: 0,
-        views: 1,
-        lastActivity: 'Just now',
-      }
-      setCustomThreads((prev) => [fallbackThread, ...prev])
-      setDraftAuthor('')
-      setDraftTitle('')
-      setDraftBody('')
-      setDraftCategory('general')
-      setModalOpen(false)
-      setNotice(t.forum.modalSubmittedMessage)
-      return
-    }
-
-    setFormError(result.error || 'Failed to publish topic')
   }
 
   return (
@@ -180,20 +138,6 @@ export function ForumPage() {
 
       <section className="content-section">
         <div className="container forum-layout">
-          {notice && (
-            <div className="alert-banner is-success" role="status">
-              <span>{notice}</span>
-              <button
-                type="button"
-                className="icon-close-btn"
-                onClick={() => setNotice(null)}
-                aria-label="Dismiss"
-              >
-                <X size={16} />
-              </button>
-            </div>
-          )}
-
           <div className="forum-toolbar">
             <div className="search-input-wrap">
               <Search size={17} className="search-icon" />
@@ -205,6 +149,20 @@ export function ForumPage() {
                 className="text-input search-input"
               />
             </div>
+
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as ForumSort)}
+              className="text-input sort-select"
+              aria-label={isPl ? 'Sortuj wątki' : 'Sort threads'}
+            >
+              {sortOptions.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+
             <button
               type="button"
               className="btn btn-primary"
@@ -234,51 +192,89 @@ export function ForumPage() {
           </div>
 
           <div className="thread-list">
-            {filteredThreads.length === 0 ? (
+            {threadsQuery.isLoading ? (
+              Array.from({ length: 4 }).map((_, idx) => (
+                <div key={idx} className="surface-card skeleton-card" aria-hidden="true">
+                  <div className="skeleton-line short" />
+                  <div className="skeleton-line title" />
+                  <div className="skeleton-line body" />
+                </div>
+              ))
+            ) : threadsQuery.isError ? (
+              <div className="surface-card empty-state">
+                {isPl
+                  ? 'Nie udało się pobrać wątków z serwera API.'
+                  : 'Unable to load forum threads from the API.'}
+              </div>
+            ) : filteredThreads.length === 0 ? (
               <div className="surface-card empty-state">{t.forum.noResults}</div>
             ) : (
-              filteredThreads.map((thread) => (
-                <article key={thread.id} className="surface-card thread-card">
-                  <div className="thread-main">
-                    <div className="thread-badges">
-                      {thread.pinned && (
-                        <span className="tag tag-accent">
-                          <Pin size={12} />
-                          {t.forum.pinnedLabel}
+              filteredThreads.map((thread) => {
+                const alreadyLiked = likedIds.includes(thread.id)
+                return (
+                  <article key={thread.id} className="surface-card thread-card">
+                    <div className="thread-main">
+                      <div className="thread-badges">
+                        {thread.pinned && (
+                          <span className="tag tag-accent">
+                            <Pin size={12} />
+                            {t.forum.pinnedLabel}
+                          </span>
+                        )}
+                        <span className="tag tag-muted">
+                          {t.forum.categories[thread.category]}
                         </span>
-                      )}
-                      <span className="tag tag-muted">
-                        {t.forum.categories[thread.category]}
-                      </span>
+                      </div>
+
+                      <Link to={`/forum/${thread.id}`} className="thread-title-link">
+                        <h2 className="thread-title">
+                          <span>{thread.title}</span>
+                          <ArrowRight size={16} className="thread-arrow" />
+                        </h2>
+                      </Link>
+
+                      <p className="thread-excerpt">{thread.excerpt}</p>
+                      <div className="thread-meta">
+                        <span className="author-avatar" aria-hidden="true">
+                          {thread.author.slice(0, 1).toUpperCase()}
+                        </span>
+                        <span>
+                          {t.forum.byLabel} <strong>{thread.author}</strong> ({thread.role})
+                        </span>
+                        <span>•</span>
+                        <span>
+                          {t.forum.lastActivityLabel}: {formatIsoDate(thread.updatedAt, language)}
+                        </span>
+                      </div>
                     </div>
-                    <h2 className="thread-title">{thread.title}</h2>
-                    <p className="thread-excerpt">{thread.excerpt}</p>
-                    <div className="thread-meta">
-                      <span>
-                        {t.forum.byLabel} <strong>{thread.author}</strong> ({thread.role})
-                      </span>
-                      <span>•</span>
-                      <span>
-                        {t.forum.lastActivityLabel}: {thread.lastActivity}
-                      </span>
+
+                    <div className="thread-stats">
+                      <button
+                        type="button"
+                        className={`like-pill ${alreadyLiked ? 'is-liked' : ''}`}
+                        disabled={alreadyLiked || likeMutation.isPending}
+                        onClick={() => likeMutation.mutate(thread.id)}
+                        title={isPl ? 'Oceń pozytywnie' : 'Upvote thread'}
+                      >
+                        <ThumbsUp size={14} />
+                        <strong>{thread.likes}</strong>
+                      </button>
+                      <div className="thread-stat">
+                        <MessageSquare size={15} />
+                        <span>
+                          <strong>{thread.replies}</strong> {t.forum.repliesLabel}
+                        </span>
+                      </div>
+                      <div className="thread-stat">
+                        <Eye size={15} />
+                        <span>
+                          <strong>{thread.views}</strong> {t.forum.viewsLabel}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                  <div className="thread-stats">
-                    <div className="thread-stat">
-                      <MessageSquare size={15} />
-                      <span>
-                        <strong>{thread.replies}</strong> {t.forum.repliesLabel}
-                      </span>
-                    </div>
-                    <div className="thread-stat">
-                      <Eye size={15} />
-                      <span>
-                        <strong>{thread.views}</strong> {t.forum.viewsLabel}
-                      </span>
-                    </div>
-                  </div>
-                </article>
-              ))
+                  </article>
+                )
+              })
             )}
           </div>
         </div>
@@ -296,7 +292,11 @@ export function ForumPage() {
             <div className="modal-header">
               <div>
                 <h2 id="new-topic-modal-title">{t.forum.modalTitle}</h2>
-                <p className="modal-desc">{t.forum.modalDescription}</p>
+                <p className="modal-desc">
+                  {isPl
+                    ? 'Temat zostanie zapisany bezpośrednio w bazie MariaDB i od razu pojawi się na forum.'
+                    : 'Your topic will be saved directly to MariaDB and published immediately.'}
+                </p>
               </div>
               <button
                 type="button"
@@ -316,7 +316,7 @@ export function ForumPage() {
 
             <form onSubmit={handleCreateTopic} className="form-stack">
               <label className="field-label">
-                <span>{language === 'pl-PL' ? 'Nick / Autor' : 'Nickname / Author'}</span>
+                <span>{isPl ? 'Nick / Autor' : 'Nickname / Author'}</span>
                 <input
                   type="text"
                   value={draftAuthor}
@@ -357,7 +357,7 @@ export function ForumPage() {
               <label className="field-label">
                 <span>{t.forum.modalBody}</span>
                 <textarea
-                  rows={4}
+                  rows={5}
                   required
                   minLength={10}
                   maxLength={4000}
@@ -375,8 +375,16 @@ export function ForumPage() {
                 >
                   {t.forum.modalCancel}
                 </button>
-                <button type="submit" className="btn btn-primary" disabled={submitting}>
-                  {t.forum.modalSubmit}
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={createMutation.isPending}
+                >
+                  {createMutation.isPending
+                    ? isPl
+                      ? 'Publikowanie...'
+                      : 'Publishing...'
+                    : t.forum.modalSubmit}
                 </button>
               </div>
             </form>

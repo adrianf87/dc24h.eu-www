@@ -1,31 +1,75 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { Layout } from './components/Layout'
+import { ToastProvider } from './components/ToastContext'
 import { LanguageProvider } from './i18n/LanguageContext'
 import { ThemeProvider } from './theme/ThemeContext'
-import { ContactPage } from './pages/ContactPage'
-import { DownloadPage } from './pages/DownloadPage'
-import { ForumPage } from './pages/ForumPage'
-import { HomePage } from './pages/HomePage'
-import { ProjectPage } from './pages/ProjectPage'
+
+const HomePage = lazy(() =>
+  import('./pages/HomePage').then((m) => ({ default: m.HomePage }))
+)
+const ProjectPage = lazy(() =>
+  import('./pages/ProjectPage').then((m) => ({ default: m.ProjectPage }))
+)
+const ForumPage = lazy(() =>
+  import('./pages/ForumPage').then((m) => ({ default: m.ForumPage }))
+)
+const ForumThreadPage = lazy(() =>
+  import('./pages/ForumThreadPage').then((m) => ({ default: m.ForumThreadPage }))
+)
+const DownloadPage = lazy(() =>
+  import('./pages/DownloadPage').then((m) => ({ default: m.DownloadPage }))
+)
+const ContactPage = lazy(() =>
+  import('./pages/ContactPage').then((m) => ({ default: m.ContactPage }))
+)
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      refetchOnWindowFocus: false,
+    },
+  },
+})
+
+function PageLoader() {
+  return (
+    <div className="container page-loader" role="status" aria-label="Loading">
+      <div className="loader-spinner" />
+    </div>
+  )
+}
 
 export function App() {
   return (
-    <ThemeProvider>
-      <LanguageProvider>
-        <BrowserRouter>
-          <Routes>
-            <Route path="/" element={<Layout />}>
-              <Route index element={<HomePage />} />
-              <Route path="project" element={<ProjectPage />} />
-              <Route path="forum" element={<ForumPage />} />
-              <Route path="download" element={<DownloadPage />} />
-              <Route path="contact" element={<ContactPage />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Route>
-          </Routes>
-        </BrowserRouter>
-      </LanguageProvider>
-    </ThemeProvider>
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider>
+          <LanguageProvider>
+            <ToastProvider>
+              <BrowserRouter>
+                <Suspense fallback={<PageLoader />}>
+                  <Routes>
+                    <Route path="/" element={<Layout />}>
+                      <Route index element={<HomePage />} />
+                      <Route path="project" element={<ProjectPage />} />
+                      <Route path="forum" element={<ForumPage />} />
+                      <Route path="forum/:id" element={<ForumThreadPage />} />
+                      <Route path="download" element={<DownloadPage />} />
+                      <Route path="contact" element={<ContactPage />} />
+                      <Route path="*" element={<Navigate to="/" replace />} />
+                    </Route>
+                  </Routes>
+                </Suspense>
+              </BrowserRouter>
+            </ToastProvider>
+          </LanguageProvider>
+        </ThemeProvider>
+      </QueryClientProvider>
+    </ErrorBoundary>
   )
 }
 

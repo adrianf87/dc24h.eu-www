@@ -9,10 +9,18 @@ export const forumRouter = Router()
 
 const writeLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 15,
+  limit: 20,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Too many posts submitted. Please try again in a few minutes.' },
+})
+
+const likeLimiter = rateLimit({
+  windowMs: 5 * 60 * 1000,
+  limit: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many reactions. Please wait a moment.' },
 })
 
 const createThreadSchema = z.object({
@@ -39,6 +47,7 @@ function serializeThread(row: ForumThreadRow) {
     role: row.role,
     replies: row.replies_count,
     views: row.views,
+    likes: row.likes_count ?? 0,
     createdAt: new Date(row.created_at).toISOString(),
     updatedAt: new Date(row.updated_at).toISOString(),
   }
@@ -48,6 +57,7 @@ forumRouter.get('/threads', async (req, res) => {
   const pool = getPool()
   const rawCategory = typeof req.query.category === 'string' ? req.query.category.trim() : ''
   const rawQuery = typeof req.query.q === 'string' ? req.query.q.trim() : ''
+  const rawSort = typeof req.query.sort === 'string' ? req.query.sort.trim() : 'latest'
 
   const conditions: string[] = []
   const params: string[] = []
@@ -67,12 +77,21 @@ forumRouter.get('/threads', async (req, res) => {
     params.push(pattern, pattern, pattern)
   }
 
+  let orderBy = 'pinned DESC, updated_at DESC, id DESC'
+  if (rawSort === 'popular') {
+    orderBy = 'pinned DESC, likes_count DESC, views DESC'
+  } else if (rawSort === 'views') {
+    orderBy = 'pinned DESC, views DESC, id DESC'
+  } else if (rawSort === 'replies') {
+    orderBy = 'pinned DESC, replies_count DESC, updated_at DESC'
+  }
+
   const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
   const sql = `
-    SELECT id, category, pinned, title, body, author, role, replies_count, views, created_at, updated_at
+    SELECT id, category, pinned, title, body, author, role, replies_count, views, likes_count, created_at, updated_at
     FROM forum_threads
     ${whereClause}
-    ORDER BY pinned DESC, updated_at DESC, id DESC
+    ORDER BY ${orderBy}
     LIMIT 100
   `
 
@@ -89,7 +108,7 @@ forumRouter.get('/threads/:id', async (req, res) => {
 
   const pool = getPool()
   const [rows] = await pool.query<ForumThreadRow[]>(
-    `SELECT id, category, pinned, title, body, author, role, replies_count, views, created_at, updated_at
+    `SELECT id, category, pinned, title, body, author, role, replies_count, views, likes_count, created_at, updated_at
      FROM forum_threads WHERE id = ?`,
     [id]
   )
@@ -141,12 +160,37 @@ forumRouter.post('/threads', writeLimiter, async (req, res) => {
   )
 
   const [insertedRows] = await pool.query<ForumThreadRow[]>(
-    `SELECT id, category, pinned, title, body, author, role, replies_count, views, created_at, updated_at
+    `SELECT id, category, pinned, title, body, author, role, replies_count, views, likes_count, created_at, updated_at
      FROM forum_threads WHERE id = ?`,
     [result.insertId]
   )
 
   res.status(201).json({ thread: serializeThread(insertedRows[0]) })
+})
+
+forumRouter.post('/threads/:id/like', likeLimiter, async (req, res) => {
+  const id = Number.parseInt(String(req.params.id), 10)
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'Invalid thread ID' })
+    return
+  }
+
+  const pool = getPool()
+  const [updateResult] = await pool.execute<ResultSetHeader>(
+    'UPDATE forum_threads SET likes_count = likes_count + 1 WHERE id = ?',
+    [id]
+  )
+
+  if (updateResult.affectedRows === 0) {
+    res.status(404).json({ error: 'Thread not found' })
+    return
+  }
+
+  const [rows] = await pool.query<ForumThreadRow[]>(
+    'SELECT likes_count FROM forum_threads WHERE id = ?',
+    [id]
+  )
+  res.json({ id, likes: rows[0]?.likes_count ?? 1 })
 })
 
 forumRouter.post('/threads/:id/replies', writeLimiter, async (req, res) => {

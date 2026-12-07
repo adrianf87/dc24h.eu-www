@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Globe, Mail, Radio, Send } from 'lucide-react'
+import { Copy, Globe, Mail, Radio, Send } from 'lucide-react'
+import { useToast } from '../components/ToastContext'
 import { useLanguage } from '../i18n/LanguageContext'
 import { submitContactMessage } from '../services/api'
 
@@ -12,6 +13,7 @@ type FormStatus =
 
 export function ContactPage() {
   const { language, t } = useLanguage()
+  const { notify } = useToast()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [topic, setTopic] = useState<'general' | 'hubAccess' | 'technical' | 'partnership'>(
@@ -22,6 +24,16 @@ export function ContactPage() {
   const [status, setStatus] = useState<FormStatus>({ type: 'idle' })
 
   const infoIcons = [Mail, Radio, Globe]
+  const isPl = language === 'pl-PL'
+
+  async function handleCopyChannel(value: string) {
+    try {
+      await navigator.clipboard.writeText(value)
+      notify(isPl ? `Skopiowano: ${value}` : `Copied: ${value}`, 'success')
+    } catch {
+      notify(value, 'info')
+    }
+  }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -51,6 +63,7 @@ export function ContactPage() {
 
     if (result.ok) {
       setStatus({ type: 'success', text: t.contact.successMessage })
+      notify(t.contact.successMessage, 'success')
       setName('')
       setEmail('')
       setMessage('')
@@ -163,13 +176,26 @@ export function ContactPage() {
             <div className="contact-info-list">
               {t.contact.infoCards.map((card, index) => {
                 const Icon = infoIcons[index % infoIcons.length]
+                const isCopyable = index === 0 || index === 1
                 return (
                   <article key={card.label} className="surface-card info-channel-card">
                     <div className="card-icon-wrap">
                       <Icon size={20} />
                     </div>
-                    <div>
-                      <span className="info-channel-label">{card.label}</span>
+                    <div style={{ flex: 1 }}>
+                      <div className="info-channel-top">
+                        <span className="info-channel-label">{card.label}</span>
+                        {isCopyable && (
+                          <button
+                            type="button"
+                            className="copy-btn"
+                            onClick={() => void handleCopyChannel(card.value)}
+                          >
+                            <Copy size={12} />
+                            <span>{t.home.copyAddress}</span>
+                          </button>
+                        )}
+                      </div>
                       <div className="info-channel-value">{card.value}</div>
                       <p className="info-channel-desc">{card.description}</p>
                     </div>
