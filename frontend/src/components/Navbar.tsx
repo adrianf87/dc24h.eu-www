@@ -3,6 +3,7 @@ import { Link, NavLink } from 'react-router-dom'
 import { Menu, X } from 'lucide-react'
 import { useLanguage } from '../i18n/LanguageContext'
 import { LanguageDropdown } from './LanguageDropdown'
+import { ThemeToggle } from './ThemeToggle'
 
 export function Navbar() {
   const { t } = useLanguage()
@@ -66,6 +67,7 @@ export function Navbar() {
         </nav>
 
         <div className="header-actions">
+          <ThemeToggle />
           <LanguageDropdown />
           <button
             type="button"

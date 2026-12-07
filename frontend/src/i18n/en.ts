@@ -12,6 +12,8 @@ export const enUS: TranslationDictionary = {
     download: 'Download',
     contact: 'Contact',
     languageLabel: 'Select language',
+    switchToLight: 'Switch to light mode',
+    switchToDark: 'Switch to dark mode',
     openMenu: 'Open navigation menu',
     closeMenu: 'Close navigation menu',
   },

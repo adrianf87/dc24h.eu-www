@@ -34,6 +34,8 @@ export interface TranslationDictionary {
     download: string
     contact: string
     languageLabel: string
+    switchToLight: string
+    switchToDark: string
     openMenu: string
     closeMenu: string
   }

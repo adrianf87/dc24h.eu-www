@@ -12,6 +12,8 @@ export const plPL: TranslationDictionary = {
     download: 'Download',
     contact: 'Kontakt',
     languageLabel: 'Wybierz język',
+    switchToLight: 'Przełącz na tryb jasny',
+    switchToDark: 'Przełącz na tryb ciemny',
     openMenu: 'Otwórz menu nawigacji',
     closeMenu: 'Zamknij menu nawigacji',
   },
