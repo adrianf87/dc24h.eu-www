@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react'
 import { useToast } from '../components/ToastContext'
+import { usePageMeta } from '../hooks/usePageMeta'
 import { useLanguage } from '../i18n/LanguageContext'
 import { createForumThread, fetchForumThreads, likeForumThread } from '../services/api'
 import type { ForumSort } from '../services/api'
@@ -34,6 +35,7 @@ export function ForumPage() {
   const { notify } = useToast()
   const queryClient = useQueryClient()
   const isPl = language === 'pl-PL'
+  usePageMeta(t.nav.forum, t.forum.subtitle)
 
   const [selectedCategory, setSelectedCategory] = useState<ForumCategory>('all')
   const [sortBy, setSortBy] = useState<ForumSort>('latest')

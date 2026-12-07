@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { Layout } from './components/Layout'
 import { ToastProvider } from './components/ToastContext'
+import { TelemetryProvider } from './hooks/TelemetryContext'
 import { LanguageProvider } from './i18n/LanguageContext'
 import { ThemeProvider } from './theme/ThemeContext'
 
@@ -13,8 +14,8 @@ const HomePage = lazy(() =>
 const ProjectPage = lazy(() =>
   import('./pages/ProjectPage').then((m) => ({ default: m.ProjectPage }))
 )
-const HighStarterPage = lazy(() =>
-  import('./pages/HighStarterPage').then((m) => ({ default: m.HighStarterPage }))
+const ProjectRepositoryPage = lazy(() =>
+  import('./pages/ProjectRepositoryPage').then((m) => ({ default: m.ProjectRepositoryPage }))
 )
 const ForumPage = lazy(() =>
   import('./pages/ForumPage').then((m) => ({ default: m.ForumPage }))
@@ -27,6 +28,9 @@ const DownloadPage = lazy(() =>
 )
 const ContactPage = lazy(() =>
   import('./pages/ContactPage').then((m) => ({ default: m.ContactPage }))
+)
+const NotFoundPage = lazy(() =>
+  import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
 )
 
 const queryClient = new QueryClient({
@@ -52,27 +56,26 @@ export function App() {
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
           <LanguageProvider>
-            <ToastProvider>
-              <BrowserRouter>
-                <Suspense fallback={<PageLoader />}>
-                  <Routes>
-                    <Route path="/" element={<Layout />}>
-                      <Route index element={<HomePage />} />
-                      <Route path="project" element={<ProjectPage />} />
-                      <Route
-                        path="project/dc24h.eu-high-starter"
-                        element={<HighStarterPage />}
-                      />
-                      <Route path="forum" element={<ForumPage />} />
-                      <Route path="forum/:id" element={<ForumThreadPage />} />
-                      <Route path="download" element={<DownloadPage />} />
-                      <Route path="contact" element={<ContactPage />} />
-                      <Route path="*" element={<Navigate to="/" replace />} />
-                    </Route>
-                  </Routes>
-                </Suspense>
-              </BrowserRouter>
-            </ToastProvider>
+            <TelemetryProvider>
+              <ToastProvider>
+                <BrowserRouter>
+                  <Suspense fallback={<PageLoader />}>
+                    <Routes>
+                      <Route path="/" element={<Layout />}>
+                        <Route index element={<HomePage />} />
+                        <Route path="project" element={<ProjectPage />} />
+                        <Route path="project/:slug" element={<ProjectRepositoryPage />} />
+                        <Route path="forum" element={<ForumPage />} />
+                        <Route path="forum/:id" element={<ForumThreadPage />} />
+                        <Route path="download" element={<DownloadPage />} />
+                        <Route path="contact" element={<ContactPage />} />
+                        <Route path="*" element={<NotFoundPage />} />
+                      </Route>
+                    </Routes>
+                  </Suspense>
+                </BrowserRouter>
+              </ToastProvider>
+            </TelemetryProvider>
           </LanguageProvider>
         </ThemeProvider>
       </QueryClientProvider>

@@ -12,6 +12,7 @@ import {
   Star,
 } from 'lucide-react'
 import { useToast } from '../components/ToastContext'
+import { usePageMeta } from '../hooks/usePageMeta'
 import { useLanguage } from '../i18n/LanguageContext'
 import { fetchDownloadStats, trackClientDownload } from '../services/api'
 
@@ -30,6 +31,7 @@ export function DownloadPage() {
   const { notify } = useToast()
   const queryClient = useQueryClient()
   const isPl = language === 'pl-PL'
+  usePageMeta(t.nav.download, t.download.subtitle)
 
   const [platform, setPlatform] = useState<PlatformFilter>('all')
   const [nick, setNick] = useState('DC24H_User')

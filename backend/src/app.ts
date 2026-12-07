@@ -12,6 +12,7 @@ import { downloadsRouter } from './routes/downloads.js'
 import { forumRouter } from './routes/forum.js'
 import { healthRouter } from './routes/health.js'
 import { projectsRouter } from './routes/projects.js'
+import { seoRouter } from './routes/seo.js'
 
 const SENSITIVE_PATH_PATTERN =
   /(?:^|\/)(?:\.(?!well-known(?:\/|$))|package(?:-lock)?\.json$|tsconfig(?:\.[^/]+)?\.json$|ecosystem\.config\.|deploy\.sh$|eslint\.config\.|vite\.config\.|(?:src|backend|node_modules)(?:\/|$))/i
@@ -118,6 +119,9 @@ export function createApp() {
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'API endpoint not found' })
   })
+
+  // Dynamic SEO endpoints (robots.txt, sitemap.xml)
+  app.use(seoRouter)
 
   // Serve built React + Vite static assets from ../frontend/dist
   const distDir = config.frontendDistDir

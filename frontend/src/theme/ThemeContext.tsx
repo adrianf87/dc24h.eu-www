@@ -4,6 +4,10 @@ import type { ReactNode } from 'react'
 export type Theme = 'dark' | 'light'
 
 const STORAGE_KEY = 'dc24h_theme'
+const THEME_COLORS: Record<Theme, string> = {
+  dark: '#060a13',
+  light: '#f4f7fb',
+}
 
 interface ThemeContextValue {
   theme: Theme
@@ -13,17 +17,25 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined)
 
+function applyThemeToDom(theme: Theme) {
+  document.documentElement.setAttribute('data-theme', theme)
+  const meta = document.head.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+  if (meta) {
+    meta.setAttribute('content', THEME_COLORS[theme])
+  }
+}
+
 function getInitialTheme(): Theme {
   try {
     const saved = window.localStorage.getItem(STORAGE_KEY)
     if (saved === 'light' || saved === 'dark') {
-      document.documentElement.setAttribute('data-theme', saved)
+      applyThemeToDom(saved)
       return saved
     }
   } catch {
     // Ignore storage access errors
   }
-  document.documentElement.setAttribute('data-theme', 'dark')
+  applyThemeToDom('dark')
   return 'dark'
 }
 
@@ -31,7 +43,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(getInitialTheme)
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme)
+    applyThemeToDom(theme)
     try {
       window.localStorage.setItem(STORAGE_KEY, theme)
     } catch {

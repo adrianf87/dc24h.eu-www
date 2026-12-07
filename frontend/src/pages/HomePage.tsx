@@ -1,13 +1,18 @@
+import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import type { MouseEvent } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Activity,
   ArrowRight,
   ArrowUpRight,
   Check,
+  Code2,
   Copy,
   Database,
   Download,
+  ExternalLink,
+  FolderOpen,
   Globe,
   Laptop,
   Lock,
@@ -20,8 +25,12 @@ import {
 } from 'lucide-react'
 import { NetworkCanvas } from '../components/NetworkCanvas'
 import { useToast } from '../components/ToastContext'
+import { PROJECT_CATALOG } from '../data/projects'
 import { useLiveTelemetry } from '../hooks/useLiveTelemetry'
+import { usePageMeta } from '../hooks/usePageMeta'
 import { useLanguage } from '../i18n/LanguageContext'
+import { prefetchRoute } from '../lib/routePrefetch'
+import { fetchProjectsList } from '../services/api'
 
 const HUB_ENDPOINTS = [
   {
@@ -44,6 +53,12 @@ function formatUptime(seconds: number): string {
   if (days > 0) return `${days}d ${hours}h ${minutes}m`
   if (hours > 0) return `${hours}h ${minutes}m ${secs}s`
   return `${minutes}m ${secs}s`
+}
+
+function handleSpotlightMove(event: MouseEvent<HTMLElement>) {
+  const rect = event.currentTarget.getBoundingClientRect()
+  event.currentTarget.style.setProperty('--mx', `${event.clientX - rect.left}px`)
+  event.currentTarget.style.setProperty('--my', `${event.clientY - rect.top}px`)
 }
 
 function LatencySparkline({ values }: { values: number[] }) {
@@ -95,6 +110,14 @@ export function HomePage() {
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const isPl = language === 'pl-PL'
 
+  usePageMeta(undefined, t.home.heroDescription)
+
+  const projectsQuery = useQuery({
+    queryKey: ['projects-list'],
+    queryFn: fetchProjectsList,
+    staleTime: 60_000,
+  })
+
   async function handleCopy(id: string, value: string) {
     try {
       await navigator.clipboard.writeText(value)
@@ -127,15 +150,30 @@ export function HomePage() {
             <p className="hero-description">{t.home.heroDescription}</p>
 
             <div className="hero-actions">
-              <Link to="/download" className="btn btn-primary btn-lg">
+              <Link
+                to="/download"
+                viewTransition
+                onMouseEnter={() => prefetchRoute('/download')}
+                className="btn btn-primary btn-lg"
+              >
                 <Download size={18} />
                 <span>{t.home.secondaryCta}</span>
               </Link>
-              <Link to="/project" className="btn btn-secondary btn-lg">
+              <Link
+                to="/project"
+                viewTransition
+                onMouseEnter={() => prefetchRoute('/project')}
+                className="btn btn-secondary btn-lg"
+              >
                 <span>{t.home.primaryCta}</span>
                 <ArrowRight size={17} />
               </Link>
-              <Link to="/forum" className="btn btn-ghost btn-lg">
+              <Link
+                to="/forum"
+                viewTransition
+                onMouseEnter={() => prefetchRoute('/forum')}
+                className="btn btn-ghost btn-lg"
+              >
                 <MessageSquare size={17} />
                 <span>{t.nav.forum}</span>
               </Link>
@@ -149,7 +187,7 @@ export function HomePage() {
                 <Globe size={14} /> IPv4 &amp; Native IPv6
               </span>
               <span className="trust-chip">
-                <Zap size={14} /> Express 5 + MariaDB
+                <Zap size={14} /> React 19 + Express 5 + MariaDB
               </span>
             </div>
           </div>
@@ -302,6 +340,93 @@ export function HomePage() {
         <div className="container">
           <div className="section-header">
             <span className="section-eyebrow">
+              <Code2 size={14} />
+              {isPl ? 'Otwarty ekosystem DC24H.EU' : 'Open-Source DC24H.EU Ecosystem'}
+            </span>
+            <h2 className="section-title">
+              {isPl ? 'Nasze repozytoria Open Source' : 'Explore Our Open-Source Repositories'}
+            </h2>
+            <p className="section-subtitle">
+              {isPl
+                ? 'Przeglądaj kod źródłowy serwera huba C++20 oraz tej strony WWW na żywo z podglądem README i pobieraniem archiwum .tar.gz.'
+                : 'Inspect live source trees, rendered Markdown docs, commit history, and .tar.gz archives directly from our backend mirror.'}
+            </p>
+          </div>
+
+          <div className="cards-grid cols-2">
+            {PROJECT_CATALOG.map((entry) => {
+              const Icon = entry.icon
+              const live = projectsQuery.data?.find((item) => item.slug === entry.slug)
+              return (
+                <article
+                  key={entry.slug}
+                  className="surface-card spotlight-card repo-showcase-card"
+                  onMouseMove={handleSpotlightMove}
+                >
+                  <div className="arch-card-top">
+                    <div className="card-icon-wrap">
+                      <Icon size={21} />
+                    </div>
+                    <div className="repo-badge-row">
+                      <span className="tag tag-accent">{entry.badge}</span>
+                      {live && (
+                        <span className="tag tag-muted">
+                          {live.stats.files} {isPl ? 'plików' : 'files'}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <h3>{entry.title}</h3>
+                  <p style={{ marginBottom: 16 }}>
+                    {isPl
+                      ? live?.descriptionPl || entry.taglinePl
+                      : live?.descriptionEn || entry.taglineEn}
+                  </p>
+
+                  {live && live.languages.length > 0 && (
+                    <div className="lang-legend" style={{ marginBottom: 18, gap: 12 }}>
+                      {live.languages.slice(0, 4).map((lang) => (
+                        <span key={lang.name} className="lang-legend-item">
+                          <span className="lang-dot" style={{ backgroundColor: lang.color }} />
+                          <strong>{lang.name}</strong>
+                          <span>{lang.percent}%</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="repo-showcase-actions">
+                    <Link
+                      to={`/project/${entry.slug}`}
+                      viewTransition
+                      onMouseEnter={() => prefetchRoute(`/project/${entry.slug}`)}
+                      className="btn btn-primary"
+                    >
+                      <FolderOpen size={15} />
+                      <span>{isPl ? 'Przeglądaj kod i README' : 'Browse Code & README'}</span>
+                    </Link>
+                    <a
+                      href={entry.repoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn btn-secondary"
+                    >
+                      <span>GitHub</span>
+                      <ExternalLink size={14} />
+                    </a>
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+        </div>
+      </section>
+
+      <section className="content-section">
+        <div className="container">
+          <div className="section-header">
+            <span className="section-eyebrow">
               <Sparkles size={14} />
               {isPl ? 'Nowoczesna Platforma P2P' : 'Modern P2P Infrastructure'}
             </span>
@@ -315,7 +440,8 @@ export function HomePage() {
               return (
                 <article
                   key={feature.title}
-                  className={`surface-card bento-card ${isWide ? 'bento-wide' : ''}`}
+                  className={`surface-card spotlight-card bento-card ${isWide ? 'bento-wide' : ''}`}
+                  onMouseMove={handleSpotlightMove}
                 >
                   <div className="bento-top">
                     <div className="card-icon-wrap">
@@ -362,11 +488,11 @@ export function HomePage() {
               </p>
             </div>
             <div className="cta-banner-actions">
-              <Link to="/download" className="btn btn-primary">
+              <Link to="/download" viewTransition className="btn btn-primary">
                 <Download size={16} />
                 <span>{t.nav.download}</span>
               </Link>
-              <Link to="/forum" className="btn btn-secondary">
+              <Link to="/forum" viewTransition className="btn btn-secondary">
                 <MessageSquare size={16} />
                 <span>{t.nav.forum}</span>
               </Link>

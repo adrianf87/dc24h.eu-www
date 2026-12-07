@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { PROJECT_CATALOG } from '../data/projects'
 import { useLiveTelemetry } from '../hooks/useLiveTelemetry'
 import { useLanguage } from '../i18n/LanguageContext'
 
@@ -25,9 +26,9 @@ export function Footer() {
             />
             <span>
               {telemetry?.online
-                ? isPl
-                  ? `Backend & MariaDB Online • ${telemetry.database.latencyMs} ms${sseConnected ? ' • SSE' : ''}`
-                  : `Backend & MariaDB Online • ${telemetry.database.latencyMs} ms${sseConnected ? ' • SSE' : ''}`
+                ? `Backend & MariaDB Online • ${telemetry.database.latencyMs} ms${
+                    sseConnected ? ' • SSE' : ''
+                  }`
                 : isPl
                   ? 'Sprawdzanie statusu API...'
                   : 'Checking API telemetry...'}
@@ -39,22 +40,36 @@ export function Footer() {
           <h3 className="footer-heading">{t.footer.navigationTitle}</h3>
           <ul className="footer-links">
             <li>
-              <Link to="/">{t.nav.home}</Link>
+              <Link to="/" viewTransition>
+                {t.nav.home}
+              </Link>
             </li>
             <li>
-              <Link to="/project">{t.nav.project}</Link>
+              <Link to="/project" viewTransition>
+                {t.nav.project}
+              </Link>
+            </li>
+            {PROJECT_CATALOG.map((item) => (
+              <li key={item.slug}>
+                <Link to={`/project/${item.slug}`} viewTransition>
+                  {item.title}
+                </Link>
+              </li>
+            ))}
+            <li>
+              <Link to="/forum" viewTransition>
+                {t.nav.forum}
+              </Link>
             </li>
             <li>
-              <Link to="/project/dc24h.eu-high-starter">dc24h.eu-high-starter</Link>
+              <Link to="/download" viewTransition>
+                {t.nav.download}
+              </Link>
             </li>
             <li>
-              <Link to="/forum">{t.nav.forum}</Link>
-            </li>
-            <li>
-              <Link to="/download">{t.nav.download}</Link>
-            </li>
-            <li>
-              <Link to="/contact">{t.nav.contact}</Link>
+              <Link to="/contact" viewTransition>
+                {t.nav.contact}
+              </Link>
             </li>
           </ul>
         </div>
@@ -74,6 +89,16 @@ export function Footer() {
               <span className="endpoint-badge is-muted">API</span>
               <code>https://dc24h.eu/api/health</code>
             </li>
+            <li>
+              <span className="endpoint-badge is-muted">GIT</span>
+              <a
+                href="https://github.com/adrianf87/dc24h.eu-www"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                github.com/adrianf87/dc24h.eu-www
+              </a>
+            </li>
           </ul>
         </div>
       </div>
@@ -84,7 +109,7 @@ export function Footer() {
             © {year} {t.meta.siteName} {t.meta.tagline}. {t.footer.rights}
           </span>
           <span className="footer-stack">
-            React 19 • TypeScript • Vite • Express 5 • MariaDB
+            React 19 • TypeScript • Vite 8 • Express 5 • MariaDB
           </span>
         </div>
       </div>

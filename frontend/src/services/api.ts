@@ -267,6 +267,17 @@ export interface ProjectFileDto {
   content: string
 }
 
+export async function fetchProjectsList(): Promise<ProjectDetailDto[]> {
+  const response = await fetch(`${API_BASE}/projects`, {
+    headers: { Accept: 'application/json' },
+  })
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`)
+  }
+  const data = (await response.json()) as { projects: ProjectDetailDto[] }
+  return data.projects
+}
+
 export async function fetchProjectDetail(slug: string): Promise<ProjectDetailDto> {
   const response = await fetch(`${API_BASE}/projects/${encodeURIComponent(slug)}`, {
     headers: { Accept: 'application/json' },

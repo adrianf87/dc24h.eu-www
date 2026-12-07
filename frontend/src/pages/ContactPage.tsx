@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Copy, Globe, Mail, Radio, Send } from 'lucide-react'
 import { useToast } from '../components/ToastContext'
+import { usePageMeta } from '../hooks/usePageMeta'
 import { useLanguage } from '../i18n/LanguageContext'
 import { submitContactMessage } from '../services/api'
 
@@ -25,6 +26,7 @@ export function ContactPage() {
 
   const infoIcons = [Mail, Radio, Globe]
   const isPl = language === 'pl-PL'
+  usePageMeta(t.nav.contact, t.contact.subtitle)
 
   async function handleCopyChannel(value: string) {
     try {

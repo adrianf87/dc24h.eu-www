@@ -24,6 +24,7 @@ sync_repo() {
 }
 
 sync_repo "dc24h.eu-high-starter" "https://github.com/adrianf87/dc24h.eu-high-starter.git"
+sync_repo "dc24h.eu-www" "https://github.com/adrianf87/dc24h.eu-www.git"
 
 if id "${SERVICE_USER}" >/dev/null 2>&1; then
   chown -R "${SERVICE_USER}:${SERVICE_USER}" "${REPOS_DIR}"

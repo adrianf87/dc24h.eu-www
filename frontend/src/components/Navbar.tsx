@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { ChevronDown, Cpu, Layers, Menu, Search, X } from 'lucide-react'
+import { ChevronDown, Layers, Menu, Search, X } from 'lucide-react'
+import { PROJECT_CATALOG } from '../data/projects'
 import { useLanguage } from '../i18n/LanguageContext'
+import { prefetchRoute } from '../lib/routePrefetch'
 import { CommandPalette } from './CommandPalette'
 import { LanguageDropdown } from './LanguageDropdown'
 import { ThemeToggle } from './ThemeToggle'
@@ -59,25 +61,29 @@ export function Navbar() {
       subtitle: isPl
         ? 'Architektura portalu, protokoły i plan rozwoju'
         : 'Portal architecture, protocols & roadmap',
-      badge: 'WEB',
+      badge: 'CORE',
       icon: Layers,
     },
-    {
-      to: '/project/dc24h.eu-high-starter',
-      title: 'dc24h.eu-high-starter',
-      subtitle: isPl
-        ? 'Serwer huba Direct Connect w C++20 (ADC / ADCS TLS)'
-        : 'C++20 Direct Connect Hub Server (ADC / ADCS TLS)',
-      badge: 'C++20',
-      icon: Cpu,
-    },
+    ...PROJECT_CATALOG.map((entry) => ({
+      to: `/project/${entry.slug}`,
+      title: entry.title,
+      subtitle: isPl ? entry.taglinePl : entry.taglineEn,
+      badge: entry.badge,
+      icon: entry.icon,
+    })),
   ]
 
   return (
     <>
       <header className="site-header">
         <div className="container header-inner">
-          <Link to="/" className="brand-link" onClick={closeAllMenus}>
+          <Link
+            to="/"
+            viewTransition
+            className="brand-link"
+            onClick={closeAllMenus}
+            onMouseEnter={() => prefetchRoute('/')}
+          >
             <span className="brand-mark" aria-hidden="true">
               <svg viewBox="0 0 64 64" width="38" height="38" fill="none">
                 <rect width="64" height="64" rx="15" fill="#0B1220" />
@@ -110,7 +116,10 @@ export function Navbar() {
             <NavLink
               to="/"
               end
+              viewTransition
               onClick={closeAllMenus}
+              onMouseEnter={() => prefetchRoute('/')}
+              onFocus={() => prefetchRoute('/')}
               className={({ isActive }) => `nav-link ${isActive ? 'is-active' : ''}`}
             >
               {t.nav.home}
@@ -123,6 +132,10 @@ export function Navbar() {
                   isProjectRoute || projectMenuOpen ? 'is-active' : ''
                 }`}
                 onClick={() => setProjectMenuOpen((prev) => !prev)}
+                onMouseEnter={() => {
+                  prefetchRoute('/project')
+                  prefetchRoute('/project/dc24h.eu-high-starter')
+                }}
                 aria-haspopup="menu"
                 aria-expanded={projectMenuOpen}
               >
@@ -142,8 +155,10 @@ export function Navbar() {
                       <Link
                         key={sub.to}
                         to={sub.to}
+                        viewTransition
                         role="menuitem"
                         onClick={closeAllMenus}
+                        onMouseEnter={() => prefetchRoute(sub.to)}
                         className={`nav-dropdown-item ${isSubActive ? 'is-active' : ''}`}
                       >
                         <span className="nav-dropdown-icon">
@@ -165,21 +180,30 @@ export function Navbar() {
 
             <NavLink
               to="/forum"
+              viewTransition
               onClick={closeAllMenus}
+              onMouseEnter={() => prefetchRoute('/forum')}
+              onFocus={() => prefetchRoute('/forum')}
               className={({ isActive }) => `nav-link ${isActive ? 'is-active' : ''}`}
             >
               {t.nav.forum}
             </NavLink>
             <NavLink
               to="/download"
+              viewTransition
               onClick={closeAllMenus}
+              onMouseEnter={() => prefetchRoute('/download')}
+              onFocus={() => prefetchRoute('/download')}
               className={({ isActive }) => `nav-link ${isActive ? 'is-active' : ''}`}
             >
               {t.nav.download}
             </NavLink>
             <NavLink
               to="/contact"
+              viewTransition
               onClick={closeAllMenus}
+              onMouseEnter={() => prefetchRoute('/contact')}
+              onFocus={() => prefetchRoute('/contact')}
               className={({ isActive }) => `nav-link ${isActive ? 'is-active' : ''}`}
             >
               {t.nav.contact}
@@ -218,6 +242,7 @@ export function Navbar() {
               <NavLink
                 to="/"
                 end
+                viewTransition
                 onClick={closeAllMenus}
                 className={({ isActive }) => `mobile-nav-link ${isActive ? 'is-active' : ''}`}
               >
@@ -231,6 +256,7 @@ export function Navbar() {
                     key={sub.to}
                     to={sub.to}
                     end
+                    viewTransition
                     onClick={closeAllMenus}
                     className={({ isActive }) =>
                       `mobile-nav-link mobile-sub-link ${isActive ? 'is-active' : ''}`
@@ -244,6 +270,7 @@ export function Navbar() {
 
               <NavLink
                 to="/forum"
+                viewTransition
                 onClick={closeAllMenus}
                 className={({ isActive }) => `mobile-nav-link ${isActive ? 'is-active' : ''}`}
               >
@@ -251,6 +278,7 @@ export function Navbar() {
               </NavLink>
               <NavLink
                 to="/download"
+                viewTransition
                 onClick={closeAllMenus}
                 className={({ isActive }) => `mobile-nav-link ${isActive ? 'is-active' : ''}`}
               >
@@ -258,6 +286,7 @@ export function Navbar() {
               </NavLink>
               <NavLink
                 to="/contact"
+                viewTransition
                 onClick={closeAllMenus}
                 className={({ isActive }) => `mobile-nav-link ${isActive ? 'is-active' : ''}`}
               >

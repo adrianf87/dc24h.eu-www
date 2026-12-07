@@ -4,7 +4,6 @@ import { useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
   Copy,
-  Cpu,
   Download,
   Globe,
   Home,
@@ -16,6 +15,7 @@ import {
   Sun,
   X,
 } from 'lucide-react'
+import { PROJECT_CATALOG } from '../data/projects'
 import { useLanguage } from '../i18n/LanguageContext'
 import { fetchForumThreads } from '../services/api'
 import { useTheme } from '../theme/ThemeContext'
@@ -41,6 +41,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   const { notify } = useToast()
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
+  const [activeIndex, setActiveIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
 
   const threadsQuery = useQuery({
@@ -50,26 +51,11 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
     staleTime: 30_000,
   })
 
-  useEffect(() => {
-    if (!open) return
-    const timer = window.setTimeout(() => inputRef.current?.focus(), 20)
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose()
-      }
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      window.clearTimeout(timer)
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [open, onClose])
-
   const isPl = language === 'pl-PL'
 
   const items = useMemo<CommandItem[]>(() => {
     const go = (path: string) => () => {
-      navigate(path)
+      navigate(path, { viewTransition: true })
       onClose()
     }
 
@@ -93,14 +79,14 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
         icon: Layers,
         action: go('/project'),
       },
-      {
-        id: 'nav-high-starter',
-        group: 'nav',
-        label: 'dc24h.eu-high-starter (C++20 ADC/ADCS Hub)',
-        hint: '/project/dc24h.eu-high-starter',
-        icon: Cpu,
-        action: go('/project/dc24h.eu-high-starter'),
-      },
+      ...PROJECT_CATALOG.map((entry) => ({
+        id: `nav-repo-${entry.slug}`,
+        group: 'nav' as const,
+        label: `${entry.title} (${entry.badge})`,
+        hint: `/project/${entry.slug}`,
+        icon: entry.icon,
+        action: go(`/project/${entry.slug}`),
+      })),
       {
         id: 'nav-forum',
         group: 'nav',
@@ -187,10 +173,38 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
     )
   }, [items, query])
 
+  const clampedIndex = filtered.length > 0 ? Math.min(activeIndex, filtered.length - 1) : 0
+
+  useEffect(() => {
+    if (!open) return
+    const timer = window.setTimeout(() => inputRef.current?.focus(), 20)
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose()
+      } else if (event.key === 'ArrowDown') {
+        event.preventDefault()
+        setActiveIndex((prev) => (filtered.length ? (prev + 1) % filtered.length : 0))
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault()
+        setActiveIndex((prev) =>
+          filtered.length ? (prev - 1 + filtered.length) % filtered.length : 0
+        )
+      } else if (event.key === 'Enter' && filtered[clampedIndex]) {
+        event.preventDefault()
+        filtered[clampedIndex].action()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [clampedIndex, filtered, onClose, open])
+
   if (!open) return null
 
   const groups: Array<{ key: CommandItem['group']; title: string }> = [
-    { key: 'nav', title: isPl ? 'Nawigacja' : 'Navigation' },
+    { key: 'nav', title: isPl ? 'Nawigacja i repozytoria' : 'Navigation & Repositories' },
     { key: 'actions', title: isPl ? 'Szybkie akcje' : 'Quick Actions' },
     { key: 'threads', title: isPl ? 'Wątki na Forum' : 'Forum Threads' },
   ]
@@ -210,11 +224,14 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
             ref={inputRef}
             type="search"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value)
+              setActiveIndex(0)
+            }}
             placeholder={
               isPl
-                ? 'Szukaj podstron, komend lub wątków forum...'
-                : 'Search pages, actions, or forum topics...'
+                ? 'Szukaj podstron, repozytoriów, komend lub wątków...'
+                : 'Search pages, repositories, actions, or forum topics...'
             }
             className="palette-input"
           />
@@ -242,11 +259,14 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
                   <div className="palette-group-title">{group.title}</div>
                   {groupItems.map((item) => {
                     const Icon = item.icon
+                    const flatIndex = filtered.indexOf(item)
+                    const isFocused = flatIndex === clampedIndex
                     return (
                       <button
                         key={item.id}
                         type="button"
-                        className="palette-item"
+                        className={`palette-item ${isFocused ? 'is-focused' : ''}`}
+                        onMouseEnter={() => setActiveIndex(flatIndex)}
                         onClick={item.action}
                       >
                         <span className="palette-item-left">
@@ -267,7 +287,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
         </div>
 
         <div className="palette-footer">
-          <span>ESC {isPl ? 'aby zamknąć' : 'to close'}</span>
+          <span>↑↓ {isPl ? 'nawigacja' : 'navigate'} • Enter • ESC</span>
           <span>DC24H.EU Quick Command</span>
         </div>
       </div>

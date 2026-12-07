@@ -4,6 +4,7 @@ import type { FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, Eye, MessageSquare, Pin, Send, ThumbsUp } from 'lucide-react'
 import { useToast } from '../components/ToastContext'
+import { usePageMeta } from '../hooks/usePageMeta'
 import { useLanguage } from '../i18n/LanguageContext'
 import { createForumReply, fetchForumThreadDetail, likeForumThread } from '../services/api'
 
@@ -35,6 +36,11 @@ export function ForumThreadPage() {
     enabled: Number.isInteger(threadId) && threadId > 0,
     staleTime: 10_000,
   })
+
+  usePageMeta(
+    detailQuery.data?.thread.title || t.nav.forum,
+    detailQuery.data?.thread.excerpt || t.forum.subtitle
+  )
 
   const replyMutation = useMutation({
     mutationFn: (payload: { author?: string; body: string }) =>

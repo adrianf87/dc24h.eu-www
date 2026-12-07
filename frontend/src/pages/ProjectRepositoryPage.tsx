@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useMemo, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
   BookOpen,
@@ -9,9 +9,9 @@ import {
   Code2,
   Copy,
   Cpu,
-  Database,
   Download,
   ExternalLink,
+  Eye,
   FileCode2,
   FileText,
   Folder,
@@ -19,20 +19,21 @@ import {
   GitBranch,
   GitCommitHorizontal,
   HardDrive,
-  ShieldCheck,
+  Search,
   Terminal,
 } from 'lucide-react'
 import { useToast } from '../components/ToastContext'
+import { getProjectCatalogEntry, PROJECT_CATALOG } from '../data/projects'
+import { usePageMeta } from '../hooks/usePageMeta'
 import { useLanguage } from '../i18n/LanguageContext'
+import { renderRepoMarkdown } from '../lib/markdown'
 import {
   fetchProjectDetail,
   fetchProjectFile,
   fetchProjectTree,
   getProjectArchiveUrl,
 } from '../services/api'
-
-const PROJECT_SLUG = 'dc24h.eu-high-starter'
-const CLONE_CMD = 'git clone https://github.com/adrianf87/dc24h.eu-high-starter.git'
+import { NotFoundPage } from './NotFoundPage'
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -49,7 +50,35 @@ function formatDate(iso: string, locale: string): string {
   }).format(date)
 }
 
-export function HighStarterPage() {
+function MarkdownPreview({
+  content,
+  repoUrl,
+  filePath,
+}: {
+  content: string
+  repoUrl: string
+  filePath: string
+}) {
+  const html = useMemo(
+    () => renderRepoMarkdown(content, repoUrl, filePath),
+    [content, repoUrl, filePath]
+  )
+  return <div className="markdown-body" dangerouslySetInnerHTML={{ __html: html }} />
+}
+
+export function ProjectRepositoryPage() {
+  const { slug = 'dc24h.eu-high-starter' } = useParams<{ slug: string }>()
+  const catalogEntry = getProjectCatalogEntry(slug)
+
+  if (!catalogEntry) {
+    return <NotFoundPage />
+  }
+
+  return <ProjectRepositoryView key={catalogEntry.slug} slug={catalogEntry.slug} />
+}
+
+function ProjectRepositoryView({ slug }: { slug: string }) {
+  const catalogEntry = getProjectCatalogEntry(slug)!
   const { language } = useLanguage()
   const { notify } = useToast()
   const queryClient = useQueryClient()
@@ -57,112 +86,70 @@ export function HighStarterPage() {
 
   const [currentDir, setCurrentDir] = useState('')
   const [selectedFile, setSelectedFile] = useState('README.md')
+  const [treeFilter, setTreeFilter] = useState('')
+  const [viewMode, setViewMode] = useState<'preview' | 'raw'>('preview')
   const [cloneCopied, setCloneCopied] = useState(false)
   const [fileCopied, setFileCopied] = useState(false)
 
+  usePageMeta(
+    catalogEntry.title,
+    isPl ? catalogEntry.taglinePl : catalogEntry.taglineEn
+  )
+
   const detailQuery = useQuery({
-    queryKey: ['project-detail', PROJECT_SLUG],
-    queryFn: () => fetchProjectDetail(PROJECT_SLUG),
+    queryKey: ['project-detail', slug],
+    queryFn: () => fetchProjectDetail(slug),
     staleTime: 30_000,
   })
 
   const treeQuery = useQuery({
-    queryKey: ['project-tree', PROJECT_SLUG, currentDir],
-    queryFn: () => fetchProjectTree(PROJECT_SLUG, currentDir),
+    queryKey: ['project-tree', slug, currentDir],
+    queryFn: () => fetchProjectTree(slug, currentDir),
     staleTime: 60_000,
   })
 
   const fileQuery = useQuery({
-    queryKey: ['project-file', PROJECT_SLUG, selectedFile],
-    queryFn: () => fetchProjectFile(PROJECT_SLUG, selectedFile),
+    queryKey: ['project-file', slug, selectedFile],
+    queryFn: () => fetchProjectFile(slug, selectedFile),
     enabled: Boolean(selectedFile),
     staleTime: 60_000,
   })
 
   const project = detailQuery.data
-
+  const repoUrl = project?.repoUrl || catalogEntry.repoUrl
+  const cloneCmd = `git clone ${repoUrl}.git`
   const breadcrumbs = currentDir ? currentDir.split('/').filter(Boolean) : []
+  const modules = isPl ? catalogEntry.modulesPl : catalogEntry.modulesEn
+  const HeroIcon = catalogEntry.icon
 
-  const quickShortcuts: Array<{ label: string; type: 'file' | 'dir'; target: string }> = [
-    { label: 'README.md', type: 'file', target: 'README.md' },
-    { label: 'CMakeLists.txt', type: 'file', target: 'CMakeLists.txt' },
-    { label: 'src/', type: 'dir', target: 'src' },
-    { label: 'database/migrations/', type: 'dir', target: 'database/migrations' },
-    { label: 'config/', type: 'dir', target: 'config' },
-    { label: 'webadmin/', type: 'dir', target: 'webadmin' },
-    { label: isPl ? 'doc/pl/' : 'doc/us/', type: 'dir', target: isPl ? 'doc/pl' : 'doc/us' },
-  ]
+  const filteredEntries = useMemo(() => {
+    const entries = treeQuery.data?.entries ?? []
+    const q = treeFilter.trim().toLowerCase()
+    if (!q) return entries
+    return entries.filter((entry) => entry.name.toLowerCase().includes(q))
+  }, [treeFilter, treeQuery.data?.entries])
 
-  const modules = isPl
-    ? [
-        {
-          icon: Cpu,
-          tag: 'src/ • include/',
-          title: 'Rdzeń Huba ADC & ADCS w C++20',
-          description:
-            'Natywny serwer Direct Connect dla Linux (Debian i Ubuntu) z szyfrowaniem TLS 1.2/1.3 (ADCS), routingiem komend ADC (SUP/INF/SCH/RES/CTM/RCM), ochroną anty-flood oraz profilami ASan/UBSan/TSan.',
-        },
-        {
-          icon: Database,
-          tag: 'database/migrations/',
-          title: 'Schemat MariaDB v11 i Migracje SQL',
-          description:
-            'Uporządkowane migracje od 0001 do 0011 obejmujące konta użytkowników, poświadczenia ADC, role, system banów, logi audytu zdarzeń, konfiguracji oraz operacji serwisowych.',
-        },
-        {
-          icon: ShieldCheck,
-          tag: 'webadmin/ • config/',
-          title: 'Utwardzony WebAdmin (TypeScript) i Systemd',
-          description:
-            'Lokalny panel administracyjny z uwierzytelnianiem dwuskładnikowym (hasło + TOTP / Passkeys WebAuthn), kontrolerem systemd, ochroną CSRF oraz szablonami Apache2 HTTPS.',
-        },
-        {
-          icon: BookOpen,
-          tag: 'doc/pl/ • doc/us/ • .github/',
-          title: 'Dokumentacja PL/US i Bramki CI/CD',
-          description:
-            'Kompletna dokumentacja architektoniczna i operacyjna po polsku i angielsku oraz pełne testy CI na Ubuntu 22.04/24.04/26.04 (CodeQL, fuzzing, recovery i testy regresyjne).',
-        },
-      ]
-    : [
-        {
-          icon: Cpu,
-          tag: 'src/ • include/',
-          title: 'C++20 ADC & ADCS Hub Core',
-          description:
-            'Native Linux (Debian & Ubuntu) Direct Connect hub server implementing ADC and TLS 1.2/1.3 ADCS protocols, frame routing (SUP/INF/SCH/RES/CTM/RCM), anti-flood protection, and sanitizer builds.',
-        },
-        {
-          icon: Database,
-          tag: 'database/migrations/',
-          title: 'MariaDB v11 Schema & SQL Migrations',
-          description:
-            'Versioned SQL migrations (0001–0011) managing accounts, ADC credentials, identities, roles, bans, durable audit events, configuration history, and hub service audits.',
-        },
-        {
-          icon: ShieldCheck,
-          tag: 'webadmin/ • config/',
-          title: 'Hardened TypeScript WebAdmin & Systemd',
-          description:
-            'Local-only administration panel with password + TOTP/WebAuthn passkey authentication, dedicated systemd service controller, CSRF protection, and hardened Apache2 TLS templates.',
-        },
-        {
-          icon: BookOpen,
-          tag: 'doc/us/ • doc/pl/ • .github/',
-          title: 'Bilingual Documentation & CI Gates',
-          description:
-            'Extensive technical architecture guides and operator runbooks in English and Polish backed by Ubuntu 22.04/24.04/26.04 CI matrices, CodeQL, fuzzers, and recovery verification.',
-        },
-      ]
+  const fileData = fileQuery.data
+  const fileContent = fileData?.content ?? ''
+  const filePath = fileData?.path ?? ''
+  const fileIsBinary = fileData?.isBinary ?? false
+
+  const isMarkdownFile =
+    selectedFile.toLowerCase().endsWith('.md') || fileData?.language === 'markdown'
+
+  const fileLines = useMemo(
+    () => (fileContent ? fileContent.split('\n') : []),
+    [fileContent]
+  )
 
   async function handleCopyClone() {
     try {
-      await navigator.clipboard.writeText(CLONE_CMD)
+      await navigator.clipboard.writeText(cloneCmd)
       setCloneCopied(true)
       notify(isPl ? 'Skopiowano komendę git clone' : 'Copied git clone command', 'success')
       window.setTimeout(() => setCloneCopied(false), 2000)
     } catch {
-      notify(CLONE_CMD, 'info')
+      notify(cloneCmd, 'info')
     }
   }
 
@@ -184,44 +171,65 @@ export function HighStarterPage() {
   }
 
   function handleShortcut(item: { type: 'file' | 'dir'; target: string }) {
+    setTreeFilter('')
     if (item.type === 'dir') {
       setCurrentDir(item.target)
     } else {
       const parts = item.target.split('/')
       setCurrentDir(parts.length > 1 ? parts.slice(0, -1).join('/') : '')
       setSelectedFile(item.target)
+      if (item.target.toLowerCase().endsWith('.md')) {
+        setViewMode('preview')
+      }
     }
   }
 
   function handleArchiveDownloadClick() {
     notify(
       isPl
-        ? 'Rozpoczęto pobieranie archiwum dc24h.eu-high-starter-main.tar.gz'
-        : 'Downloading dc24h.eu-high-starter-main.tar.gz archive...',
+        ? `Rozpoczęto pobieranie archiwum ${slug}-main.tar.gz`
+        : `Downloading ${slug}-main.tar.gz archive...`,
       'info'
     )
     window.setTimeout(() => {
-      void queryClient.invalidateQueries({ queryKey: ['project-detail', PROJECT_SLUG] })
+      void queryClient.invalidateQueries({ queryKey: ['project-detail', slug] })
     }, 1500)
   }
-
-  const fileLines = fileQuery.data?.content ? fileQuery.data.content.split('\n') : []
 
   return (
     <div className="page-stack">
       <section className="page-hero">
         <div className="container">
-          <Link to="/project" className="back-link" style={{ marginBottom: 16 }}>
-            <ArrowLeft size={16} />
-            <span>{isPl ? 'Powrót do przeglądów Projektu' : 'Back to Project Overview'}</span>
-          </Link>
+          <div className="repo-top-nav">
+            <Link to="/project" className="back-link" viewTransition>
+              <ArrowLeft size={16} />
+              <span>{isPl ? 'Przegląd projektów' : 'All Projects'}</span>
+            </Link>
+
+            <div className="repo-switcher-pills" role="navigation" aria-label="Switch repository">
+              {PROJECT_CATALOG.map((item) => {
+                const SwitchIcon = item.icon
+                return (
+                  <Link
+                    key={item.slug}
+                    to={`/project/${item.slug}`}
+                    viewTransition
+                    className={`filter-pill ${item.slug === slug ? 'is-active' : ''}`}
+                  >
+                    <SwitchIcon size={13} />
+                    <span>{item.title}</span>
+                  </Link>
+                )
+              })}
+            </div>
+          </div>
 
           <div className="repo-hero-grid">
             <div>
               <div className="repo-badge-row">
                 <span className="page-badge" style={{ marginBottom: 0 }}>
-                  <Cpu size={14} />
-                  {project?.version || 'beta-0.9.20'} • {project?.license || 'GNU GPLv3'}
+                  <HeroIcon size={14} />
+                  {project?.version || catalogEntry.badge} • {project?.license || 'GNU GPLv3'}
                 </span>
                 <span className="inline-badge">
                   <GitBranch size={13} />
@@ -230,26 +238,20 @@ export function HighStarterPage() {
               </div>
 
               <h1 className="page-title" style={{ marginTop: 16 }}>
-                dc24h.eu-high-starter
+                {catalogEntry.title}
               </h1>
               <p className="hero-subtitle" style={{ marginBottom: 12 }}>
                 {isPl
-                  ? project?.taglinePl ||
-                    'Serwer Huba Direct Connect w C++20 dla Linux (ADC / ADCS TLS)'
-                  : project?.taglineEn ||
-                    'C++20 Direct Connect Hub Server for Linux (ADC / ADCS TLS)'}
+                  ? project?.taglinePl || catalogEntry.taglinePl
+                  : project?.taglineEn || catalogEntry.taglineEn}
               </p>
               <p className="page-subtitle">
-                {isPl
-                  ? project?.descriptionPl ||
-                    'Zaawansowany serwer huba Direct Connect w C++20 obsługujący protokoły ADC i ADCS (TLS), migracje MariaDB v11 oraz utwardzony panel WebAdmin.'
-                  : project?.descriptionEn ||
-                    'High-assurance Direct Connect hub server in C++20 supporting ADC and ADCS (TLS), MariaDB v11 migrations, and a hardened TypeScript WebAdmin.'}
+                {isPl ? project?.descriptionPl : project?.descriptionEn}
               </p>
 
               <div className="hero-actions" style={{ marginTop: 24 }}>
                 <a
-                  href={getProjectArchiveUrl(PROJECT_SLUG)}
+                  href={getProjectArchiveUrl(slug)}
                   onClick={handleArchiveDownloadClick}
                   className="btn btn-primary btn-lg"
                 >
@@ -257,13 +259,17 @@ export function HighStarterPage() {
                   <span>{isPl ? 'Pobierz źródła (.tar.gz)' : 'Download Source (.tar.gz)'}</span>
                 </a>
                 <a
-                  href="https://github.com/adrianf87/dc24h.eu-high-starter"
+                  href={repoUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn btn-secondary btn-lg"
                 >
                   <span>GitHub</span>
                   <ExternalLink size={16} />
+                </a>
+                <a href="#repository-browser" className="btn btn-ghost btn-lg">
+                  <FolderOpen size={17} />
+                  <span>{isPl ? 'Przeglądaj pliki' : 'Browse Files'}</span>
                 </a>
               </div>
             </div>
@@ -275,12 +281,12 @@ export function HighStarterPage() {
                 </div>
                 <div>
                   <h2 className="hub-card-title">
-                    {isPl ? 'Klonowanie i metadane repozytorium' : 'Clone & Live Mirror Metadata'}
+                    {isPl ? 'Klonowanie i metadane na żywo' : 'Clone & Live Mirror Metadata'}
                   </h2>
                   <p className="hub-card-subtitle">
                     {isPl
-                      ? 'Zsynchronizowana kopia w katalogu backend/repositories'
-                      : 'Synchronized mirror served from backend/repositories'}
+                      ? `Zsynchronizowana kopia w backend/repositories/${slug}`
+                      : `Synchronized mirror in backend/repositories/${slug}`}
                   </p>
                 </div>
               </div>
@@ -301,12 +307,14 @@ export function HighStarterPage() {
                     </span>
                   </button>
                 </div>
-                <code className="endpoint-code">{CLONE_CMD}</code>
+                <code className="endpoint-code">{cloneCmd}</code>
               </div>
 
               <div className="repo-meta-grid">
                 <div className="repo-meta-box">
-                  <span className="telemetry-label">{isPl ? 'Pliki / Katalogi' : 'Files / Dirs'}</span>
+                  <span className="telemetry-label">
+                    {isPl ? 'Pliki / Katalogi' : 'Files / Dirs'}
+                  </span>
                   <strong className="telemetry-val">
                     {project ? `${project.stats.files} / ${project.stats.directories}` : '—'}
                   </strong>
@@ -383,14 +391,13 @@ export function HighStarterPage() {
       <section className="content-section">
         <div className="container">
           <div className="section-header">
+            <span className="section-eyebrow">
+              <Cpu size={14} />
+              {isPl ? 'Architektura' : 'Architecture'}
+            </span>
             <h2 className="section-title">
-              {isPl ? 'Kluczowe moduły architektury' : 'Core Architecture & Subsystems'}
+              {isPl ? 'Kluczowe moduły projektu' : 'Core Architecture & Subsystems'}
             </h2>
-            <p className="section-subtitle">
-              {isPl
-                ? 'Przegląd głównych komponentów serwera dc24h.eu-high-starter dostępnych bezpośrednio w repozytorium.'
-                : 'Overview of the core subsystems powering the dc24h.eu-high-starter Direct Connect hub server.'}
-            </p>
           </div>
 
           <div className="cards-grid cols-2">
@@ -418,20 +425,20 @@ export function HighStarterPage() {
           <div className="section-header">
             <span className="section-eyebrow">
               <FolderOpen size={14} />
-              {isPl ? 'Przeglądarka plików na żywo z backendu' : 'Live Backend Repository Explorer'}
+              {isPl ? 'Przeglądarka kodu i dokumentacji na żywo' : 'Live Code & Docs Explorer'}
             </span>
             <h2 className="section-title">
-              {isPl ? 'Przeglądaj wszystkie pliki projektu' : 'Browse All Repository Files'}
+              {isPl ? 'Przeglądaj wszystkie pliki repozytorium' : 'Browse All Repository Files'}
             </h2>
             <p className="section-subtitle">
               {isPl
-                ? 'Wszystkie pliki repozytorium dc24h.eu-high-starter są zsynchronizowane w katalogu backendu i udostępniane przez bezpieczne REST API.'
-                : 'All files from dc24h.eu-high-starter are mirrored in the backend directory and served dynamically via the secured REST API.'}
+                ? 'Pliki Markdown (jak README.md czy dokumentacja) renderują się automatycznie z możliwością przełączenia na surowy kod.'
+                : 'Markdown documents such as README.md render automatically with an instant toggle to inspect raw source.'}
             </p>
           </div>
 
           <div className="filter-pills" style={{ marginBottom: 16 }}>
-            {quickShortcuts.map((item) => (
+            {catalogEntry.shortcuts.map((item) => (
               <button
                 key={item.label}
                 type="button"
@@ -455,9 +462,12 @@ export function HighStarterPage() {
                 <button
                   type="button"
                   className={`crumb-btn ${breadcrumbs.length === 0 ? 'is-current' : ''}`}
-                  onClick={() => setCurrentDir('')}
+                  onClick={() => {
+                    setCurrentDir('')
+                    setTreeFilter('')
+                  }}
                 >
-                  {PROJECT_SLUG}
+                  {slug}
                 </button>
                 {breadcrumbs.map((segment, index) => {
                   const targetPath = breadcrumbs.slice(0, index + 1).join('/')
@@ -468,7 +478,10 @@ export function HighStarterPage() {
                       <button
                         type="button"
                         className={`crumb-btn ${isLast ? 'is-current' : ''}`}
-                        onClick={() => setCurrentDir(targetPath)}
+                        onClick={() => {
+                          setCurrentDir(targetPath)
+                          setTreeFilter('')
+                        }}
                       >
                         {segment}
                       </button>
@@ -477,8 +490,20 @@ export function HighStarterPage() {
                 })}
               </div>
 
+              <div className="repo-tree-filter">
+                <Search size={14} className="repo-tree-filter-icon" />
+                <input
+                  type="search"
+                  value={treeFilter}
+                  onChange={(e) => setTreeFilter(e.target.value)}
+                  placeholder={isPl ? 'Filtruj pliki w katalogu...' : 'Filter files in folder...'}
+                  className="repo-tree-filter-input"
+                  aria-label={isPl ? 'Filtruj pliki' : 'Filter files'}
+                />
+              </div>
+
               <div className="repo-tree-list">
-                {breadcrumbs.length > 0 && (
+                {breadcrumbs.length > 0 && !treeFilter && (
                   <button
                     type="button"
                     className="repo-entry-row"
@@ -502,8 +527,12 @@ export function HighStarterPage() {
                   <div className="repo-loading-pad">
                     {isPl ? 'Nie udało się odczytać katalogu.' : 'Failed to load directory.'}
                   </div>
+                ) : filteredEntries.length === 0 ? (
+                  <div className="repo-loading-pad">
+                    {isPl ? 'Brak plików pasujących do filtra.' : 'No matching files in folder.'}
+                  </div>
                 ) : (
-                  (treeQuery.data?.entries ?? []).map((entry) => {
+                  filteredEntries.map((entry) => {
                     const isSelected = entry.type === 'file' && entry.path === selectedFile
                     return (
                       <button
@@ -513,8 +542,12 @@ export function HighStarterPage() {
                         onClick={() => {
                           if (entry.type === 'dir') {
                             setCurrentDir(entry.path)
+                            setTreeFilter('')
                           } else {
                             setSelectedFile(entry.path)
+                            if (entry.extension === '.md') {
+                              setViewMode('preview')
+                            }
                           }
                         }}
                       >
@@ -549,7 +582,29 @@ export function HighStarterPage() {
                     </span>
                   )}
                 </div>
+
                 <div className="repo-viewer-actions">
+                  {isMarkdownFile && fileQuery.data && !fileQuery.data.isBinary && (
+                    <div className="segmented-toggle" role="group" aria-label="View mode">
+                      <button
+                        type="button"
+                        className={`segmented-btn ${viewMode === 'preview' ? 'is-active' : ''}`}
+                        onClick={() => setViewMode('preview')}
+                      >
+                        <Eye size={13} />
+                        <span>{isPl ? 'Podgląd' : 'Preview'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className={`segmented-btn ${viewMode === 'raw' ? 'is-active' : ''}`}
+                        onClick={() => setViewMode('raw')}
+                      >
+                        <BookOpen size={13} />
+                        <span>{isPl ? 'Kod' : 'Raw'}</span>
+                      </button>
+                    </div>
+                  )}
+
                   {fileQuery.data && !fileQuery.data.isBinary && (
                     <button
                       type="button"
@@ -557,11 +612,20 @@ export function HighStarterPage() {
                       onClick={() => void handleCopyFile()}
                     >
                       {fileCopied ? <Check size={13} /> : <Copy size={13} />}
-                      <span>{fileCopied ? (isPl ? 'Skopiowano' : 'Copied') : isPl ? 'Kopiuj' : 'Copy'}</span>
+                      <span>
+                        {fileCopied
+                          ? isPl
+                            ? 'Skopiowano'
+                            : 'Copied'
+                          : isPl
+                            ? 'Kopiuj'
+                            : 'Copy'}
+                      </span>
                     </button>
                   )}
+
                   <a
-                    href={`https://github.com/adrianf87/dc24h.eu-high-starter/blob/main/${selectedFile}`}
+                    href={`${repoUrl}/blob/main/${selectedFile}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="copy-btn"
@@ -580,37 +644,43 @@ export function HighStarterPage() {
                 </div>
               )}
 
-              <div className="repo-code-scroll">
-                {fileQuery.isLoading ? (
-                  <div className="repo-loading-pad">
-                    <div className="skeleton-line title" />
-                    <div className="skeleton-line body" />
-                    <div className="skeleton-line body" />
-                    <div className="skeleton-line body" />
-                  </div>
-                ) : fileQuery.isError ? (
-                  <div className="repo-loading-pad">
-                    {isPl ? 'Nie udało się wczytać pliku.' : 'Unable to load file content.'}
-                  </div>
-                ) : fileQuery.data?.isBinary ? (
-                  <div className="repo-loading-pad">
-                    {isPl
-                      ? 'Plik binarny — podgląd tekstowy niedostępny.'
-                      : 'Binary file — text preview unavailable.'}
-                  </div>
-                ) : (
-                  <table className="code-table">
-                    <tbody>
-                      {fileLines.map((line, index) => (
-                        <tr key={index}>
-                          <td className="code-ln">{index + 1}</td>
-                          <td className="code-text">{line || ' '}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-              </div>
+              {isMarkdownFile && viewMode === 'preview' && fileContent && !fileIsBinary ? (
+                <div className="repo-markdown-scroll">
+                  <MarkdownPreview content={fileContent} repoUrl={repoUrl} filePath={filePath} />
+                </div>
+              ) : (
+                <div className="repo-code-scroll">
+                  {fileQuery.isLoading ? (
+                    <div className="repo-loading-pad">
+                      <div className="skeleton-line title" />
+                      <div className="skeleton-line body" />
+                      <div className="skeleton-line body" />
+                      <div className="skeleton-line body" />
+                    </div>
+                  ) : fileQuery.isError ? (
+                    <div className="repo-loading-pad">
+                      {isPl ? 'Nie udało się wczytać pliku.' : 'Unable to load file content.'}
+                    </div>
+                  ) : fileQuery.data?.isBinary ? (
+                    <div className="repo-loading-pad">
+                      {isPl
+                        ? 'Plik binarny — podgląd tekstowy niedostępny.'
+                        : 'Binary file — text preview unavailable.'}
+                    </div>
+                  ) : (
+                    <table className="code-table">
+                      <tbody>
+                        {fileLines.map((line, index) => (
+                          <tr key={index}>
+                            <td className="code-ln">{index + 1}</td>
+                            <td className="code-text">{line || ' '}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>

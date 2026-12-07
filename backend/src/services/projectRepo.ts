@@ -31,6 +31,20 @@ export const MANAGED_PROJECTS: Record<string, ManagedProjectDefinition> = {
     descriptionPl:
       'Zaawansowany serwer huba Direct Connect napisany w C++20 dla Linux (Debian i Ubuntu), obsługujący protokoły ADC i szyfrowany ADCS (TLS), migracje MariaDB v11 (konta, role, bany, audyt), utwardzony panel WebAdmin w TypeScript oraz rozbudowane testy bezpieczeństwa.',
   },
+  'dc24h.eu-www': {
+    slug: 'dc24h.eu-www',
+    name: 'dc24h.eu-www',
+    repoUrl: 'https://github.com/adrianf87/dc24h.eu-www',
+    branch: 'main',
+    license: 'GNU GPLv3',
+    version: 'v2.0',
+    taglineEn: 'Bilingual web portal: React 19 + Vite frontend, Express 5 + MariaDB backend',
+    taglinePl: 'Dwujęzyczny portal WWW: frontend React 19 + Vite, backend Express 5 + MariaDB',
+    descriptionEn:
+      'Source code of the DC24H.EU website you are browsing right now: a TypeScript React 19 single-page app built with Vite, served by an Express 5 API with MariaDB, live Server-Sent Events telemetry, community forum, repository explorer, PM2 process management, and an Apache2 TLS reverse proxy over IPv4 and IPv6.',
+    descriptionPl:
+      'Kod źródłowy strony DC24H.EU, którą właśnie przeglądasz: aplikacja SPA w React 19 i TypeScript budowana przez Vite, serwowana przez API Express 5 z MariaDB, z telemetrią na żywo (Server-Sent Events), forum społeczności, przeglądarką repozytoriów, zarządzaniem procesem przez PM2 oraz odwrotnym proxy Apache2 z TLS przez IPv4 i IPv6.',
+  },
 }
 
 export interface RepoLanguageStat {
